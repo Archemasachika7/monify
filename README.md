@@ -43,14 +43,11 @@ With both keys configured, US stock and ETF quotes and charts use Alpaca. Withou
 
 Open **Desk** for a full-screen workspace driven by the keyboard. Press `/`, then type a ticker and a code, such as `TCS VOL`, `HDFCBANK ICICIBANK PAIR`, `INFY US GP` or `LAYOUT 2`. A new ticker updates every pane that is not pinned. Press `?` to see every command.
 
-The Desk uses two data feeds:
+The charts and quant models use the app's price history. Daily Yahoo bars that only repeat the last close with no volume are removed, because they are placeholders, not trading sessions.
 
-- **NSE India's public MCP servers** supply the market monitor, turnover map and stock snapshot. They need no key. Live values run 1 to 3 minutes behind, without tick or order-book data. NSE provides the data for information and learning, not for commercial products, so read its terms before offering the Desk as a paid or commercial service. Set `NSE_MCP=off` to turn the feed off.
-- **The app's price history** supplies the charts and quant models. NSE prices are not adjusted for splits and bonuses, so they never feed the models.
+**NSE data is off by default.** The market monitor, turnover map and stock snapshot need it. NSE's terms bar using its data for virtual trading or simulation, and bar storing it without written permission. Set `NSE_MCP=on` only with NSE's written permission. Read "Decision needed" in the [feature plan](FEATURE_PLAN.md) before any public deployment.
 
-The server can call only the read-only NSE tools listed in `server/nseMcp.ts`.
-
-[NSE MCP setup and terms](https://www.nseindia.in/nse-mcp)
+[NSE terms of use](https://www.nseindia.com/static/nse-terms-of-use)
 
 ## Run the tests
 

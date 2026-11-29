@@ -7,10 +7,10 @@ export type LinkCode = 'SCAN' | 'COMP' | 'RISK' | 'LAB' | 'NOTE' | 'EVT' | 'TRAD
 export type DeskMarket = 'IN' | 'US'
 
 export const PANELS: { code: PanelCode; name: string; about: string; scope: 'market' | 'stock' }[] = [
-  { code: 'MON', name: 'Market monitor', about: 'NSE indices, breadth, VIX, valuation and movers', scope: 'market' },
-  { code: 'MAP', name: 'Turnover map', about: 'The 50 most traded NSE stocks, sized by value', scope: 'market' },
+  { code: 'MON', name: 'Market monitor', about: 'NSE indices, breadth, VIX, valuation and movers (off by default)', scope: 'market' },
+  { code: 'MAP', name: 'Turnover map', about: 'The 50 most traded NSE stocks, sized by value (off by default)', scope: 'market' },
   { code: 'GP', name: 'Price chart', about: 'Daily candles with 20, 50 and 200-day averages', scope: 'stock' },
-  { code: 'DES', name: 'NSE snapshot', about: 'NSE quote, 52-week range and corporate actions', scope: 'stock' },
+  { code: 'DES', name: 'NSE snapshot', about: 'NSE quote, 52-week range and corporate actions (off by default)', scope: 'stock' },
   { code: 'VOL', name: 'Volatility', about: 'Six estimators and a volatility cone', scope: 'stock' },
   { code: 'DIST', name: 'Tail risk', about: 'Return shape, plus a VaR model tested on unseen days', scope: 'stock' },
   { code: 'MC', name: 'Scenarios', about: '4,000 paths resampled from real trading days', scope: 'stock' },
@@ -99,7 +99,7 @@ export interface Pane { code: PanelCode; symbol: string; peer: string; pinned: b
 export interface Workspace { layout: 1 | 2 | 4; focus: number; panes: Pane[] }
 
 const pane = (code: PanelCode): Pane => ({ code, symbol: 'RELIANCE.NS', peer: '', pinned: false })
-export const DEFAULT_WORKSPACE: Workspace = { layout: 4, focus: 1, panes: [pane('MON'), pane('GP'), pane('VOL'), pane('MC')] }
+export const DEFAULT_WORKSPACE: Workspace = { layout: 4, focus: 1, panes: [pane('CORR'), pane('GP'), pane('VOL'), pane('MC')] }
 
 /** Read a saved workspace. Anything unexpected falls back to the default. */
 export function readWorkspace(raw: string | null): Workspace {

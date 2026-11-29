@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildOverview, buildSecurity, nseSymbol } from '../server/nseMcp'
+import { buildOverview, buildSecurity, nseEnabled, nseSymbol } from '../server/nseMcp'
 
 test('overview keeps valid rows, sorts sectors and drops bad ones', () => {
   const result = buildOverview({
@@ -35,6 +35,8 @@ test('missing or malformed sections become empty values, never errors', () => {
 test('a failed corporate-actions request is not shown as "no actions"', () => {
   assert.equal(buildSecurity('ABC', null, null).actions, null)
   assert.equal(buildSecurity('ABC', null, { error: 'busy' }).actions, null)
+  assert.equal(buildSecurity('ABC', null, { error: 'busy', actions: [] }).actions, null)
+  assert.equal(buildSecurity('ABC', null, { warning: 'partial', actions: [] }).actions, null)
   assert.deepEqual(buildSecurity('ABC', null, { actions: [] }).actions, [])
 })
 
@@ -46,6 +48,23 @@ test('security parsing needs a real quote and sorts newest actions first', () =>
   ] })
   assert.equal(result.quote?.last, 10)
   assert.deepEqual(result.actions?.map((a) => [a.exDate, a.factor]), [['2025-01-01', 1], ['2024-01-01', 0.5]])
+})
+
+test('NSE stays off unless it is explicitly turned on', () => {
+  const before = process.env.NSE_MCP
+  try {
+    delete process.env.NSE_MCP
+    assert.equal(nseEnabled(), false)
+    for (const value of ['', 'off', '1', 'true', 'ON']) {
+      process.env.NSE_MCP = value
+      assert.equal(nseEnabled(), false, value)
+    }
+    process.env.NSE_MCP = 'on'
+    assert.equal(nseEnabled(), true)
+  } finally {
+    if (before === undefined) delete process.env.NSE_MCP
+    else process.env.NSE_MCP = before
+  }
 })
 
 test('only NSE stock symbols reach NSE', () => {

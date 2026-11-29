@@ -39,7 +39,7 @@ test('a ticker moves unpinned panes only; a code changes the focused pane only',
   const start = { ...DEFAULT_WORKSPACE, focus: 1, panes: DEFAULT_WORKSPACE.panes.map((p, i) => ({ ...p, pinned: i === 3, peer: i === 2 ? 'INFY.NS' : '' })) }
   const next = applyPanel(start, { kind: 'panel', symbol: 'TCS.NS', code: 'DIST' })
   assert.deepEqual(next.panes.map((p) => p.symbol), ['TCS.NS', 'TCS.NS', 'TCS.NS', 'RELIANCE.NS'])
-  assert.deepEqual(next.panes.map((p) => p.code), ['MON', 'DIST', 'VOL', 'MC'])
+  assert.deepEqual(next.panes.map((p) => p.code), ['CORR', 'DIST', 'VOL', 'MC'])
   assert.equal(next.panes[2].peer, '')
   // Typing into a pinned pane is a deliberate change, so it still applies there.
   assert.equal(applyPanel({ ...start, focus: 3 }, { kind: 'panel', symbol: 'SBIN.NS' }).panes[3].symbol, 'SBIN.NS')

@@ -16,7 +16,7 @@ import { parseSymbol } from '../../lib/terminalMath'
 import { usePoll } from '../../lib/usePoll'
 
 const STORE = 'monify-desk-v1'
-const EXAMPLES = ['TCS VOL', 'HDFCBANK ICICIBANK PAIR', 'NIFTY DIST', 'NVDA MC', 'MAP']
+const EXAMPLES = ['TCS VOL', 'HDFCBANK ICICIBANK PAIR', 'NIFTY DIST', 'NVDA MC', 'CORR']
 const short = (symbol: string) => symbol.replace(/\.(NS|BO)$/, '')
 const plain = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
 
@@ -138,7 +138,7 @@ export function Desk() {
       </div>
 
       <footer className="desk-status">
-        <span>{feed.data ? `NSE ${feed.data.final ? 'closed' : 'data'}${feed.data.asOf ? `, ${feed.data.asOf} IST` : ''}` : feed.error ? 'NSE feed unavailable' : 'Connecting to NSE…'}</span>
+        <span>{feed.data ? `NSE ${feed.data.final ? 'closed' : 'data'}${feed.data.asOf ? `, ${feed.data.asOf} IST` : ''}` : feed.error ? 'NSE data off or unavailable' : 'Checking NSE data…'}</span>
         {drawMs !== null && <span className="desk-draw" title="Time from your command to the updated screen. Data may take longer to load.">Screen updated in {Math.round(drawMs)} ms</span>}
         <span className="desk-keys"><kbd>/</kbd> command <kbd>Alt</kbd>+<kbd>1–4</kbd> pane <kbd>F</kbd> expand <kbd>?</kbd> help</span>
         <Clock />
@@ -306,8 +306,21 @@ function CommandLine({ inputRef, onRun, message, onEdit, context }: {
 
 // ── surrounding chrome ──
 
+/** Without the NSE feed, show the index quotes used in the rest of the app. */
+function AppIndices() {
+  const { data, error } = usePoll(() => api.indices(), 30_000)
+  if (!data) return <div className="desk-tape">{error ? 'Index quotes are unavailable. They will retry shortly.' : 'Loading index quotes…'}</div>
+  return (
+    <div className="desk-tape" role="region" aria-label="Market summary" tabIndex={0}>
+      {data.indices.map(({ symbol, label, quote }) => (
+        <span key={symbol}><b>{label}</b> {quote ? <>{plain.format(quote.price)} <Change value={quote.changePct} /></> : 'Unavailable'}</span>
+      ))}
+    </div>
+  )
+}
+
 function Tape({ feed }: { feed: NseFeed }) {
-  if (!feed.data) return <div className="desk-tape">{feed.error ?? 'Loading NSE indices…'}</div>
+  if (!feed.data) return feed.error ? <AppIndices /> : <div className="desk-tape">Loading indices…</div>
   return (
     <div className="desk-tape" role="region" aria-label="Market summary" tabIndex={0}>
       {[...feed.data.indices, ...(feed.data.vix ? [feed.data.vix] : [])].map((item) => (
@@ -374,7 +387,7 @@ function Help({ dialog, onRun }: { dialog: RefObject<HTMLDialogElement | null>; 
           <div><dt><kbd>F</kbd></dt><dd>Expand or restore the pane</dd></div>
           <div><dt><kbd>LAYOUT 2</kbd></dt><dd>Show 1, 2 or 4 panes</dd></div>
         </dl>
-        <p>For learning and paper trading only. NSE data runs 1 to 3 minutes behind and is not investment advice.</p>
+        <p>For learning only, not investment advice. MON, MAP and DES need the NSE feed, which is off by default.</p>
       </div>
     </dialog>
   )

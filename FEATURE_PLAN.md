@@ -1,7 +1,7 @@
 # Monify feature plan
 
-**Status:** planned, not started. Saved 29 November 2026.
-**Start here:** step 0.
+**Status:** paused for an owner decision. Updated 29 November 2026.
+**Start here:** "Decision needed". Do not start steps 1 to 7 until a product direction is chosen.
 
 This plan covers AI reports, a terminal app, SSH access, and Windows and mobile apps. Claude and ChatGPT both work in this folder, so read this file before starting a step and update the checklist when you finish one.
 
@@ -13,22 +13,44 @@ The short roadmap in section 6 of `prompt.md` still covers broader ideas, such a
 2. **No buy, sell or hold calls, price targets or trade sizes** unless SEBI's rules have been checked and the owner decides to change this.
 3. **Never feed raw NSE prices into the models.** They are not adjusted for splits and bonuses.
 4. **Never use NSE data to train AI, and never call NSE's `force_gc` tool.**
-5. **Never save or log a user's API key on the server, or build the owner's key into an app.**
-6. **Never open one PGlite folder from two servers.** Use the `desk-api` and `desk-web` launch settings for testing.
-7. **Do not rebuild `dist` while a server is using it.** Stop the server first.
+5. **Keep NSE data off in Monify** unless NSE gives written permission. Never save NSE data unless that permission covers storage. Do not turn on `NSE_MCP` to test or demo the app.
+6. **Never save or log a user's API key on the server, or build the owner's key into an app.**
+7. **Never open one PGlite folder from two servers.** Use the `desk-api` and `desk-web` launch settings for testing.
+8. **Do not rebuild `dist` while a server is using it.** Stop the server first.
 
-## Check before the next public deployment
+## Decision needed
 
-Monify already has a public site, so these apply now, not only at a future launch. The Desk had not been deployed when this plan was saved.
+This is not legal advice. Ask an Indian securities lawyer before the next public deployment, and ask whether the current public site should stay up.
 
-- [ ] Read NSE's full terms on showing, storing and sharing its data, including on a free public site. Its MCP page says the data is for information only, with no commercial use. `NSE_MCP=off` turns the feed off.
-- [ ] Check SEBI's own rules, or ask a securities lawyer, before releasing AI analysis. The notes below come from secondary sources.
+What the original sources say:
+
+- **SEBI press release PR 27/2024, 4 November 2024:** offering virtual trading or paper trading to the public, based on listed companies' stock price data, violates the Securities Contracts (Regulation) Act, 1956 and the SEBI Act, 1992. The release gives no exception for free apps. Changing the data provider may not fix this.
+- **NSE Terms of Use, updated 29 October 2025:** its data must not be used for virtual trading or simulation. Storing, displaying or sharing it needs prior written permission, and automated collection is barred. The MCP page offers automated access, but says MCP data is also subject to these terms. Ask NSE in writing how the two fit together.
+
+Still to confirm:
+
+- **SEBI circular, 8 May 2026** (HO/47/17/12(11)2025-MRD-POD3/I/11107/2026) covers price data for education. A secondary source says it sets a 30-day delay. The circular's text has not been read. Do not assume that delayed data makes paper trading allowed.
+- The licence terms for Yahoo Finance, Angel One and Alpaca have not been checked. SEBI also restricts intermediaries from sharing real-time price data.
+- Whether US-stock paper trading offered to people in India raises the same problem.
+
+Choose a direction, with legal advice:
+
+1. **Research and education app (recommended to explore first).** Remove public paper trading. Use data licensed for the purpose, with any delay the rules require. This may still need permission or registration.
+2. **Practice with made-up stocks.** Keep the trading game, but use invented companies and generated prices that are not based on real listed stocks. Have this checked too.
+3. **Keep paper trading with real stocks.** Do this only if a lawyer confirms it is allowed and all required permissions are in place.
+
+- [ ] Get legal advice on the public site and decide whether to pause paper trading.
+- [ ] Choose a direction.
+- [ ] Get written permission or a licence for every data source used.
+- [ ] Rewrite steps 1 to 7 for that direction.
+
+Using NSE's MCP servers directly in Claude to ask informational questions is separate from using their data in Monify. NSE's terms still apply.
 
 ## Build order
 
 | Step | What to build | Done when |
 |---|---|---|
-| 0 | Git, plus NSE open, high and low checks | Work is recoverable and price mismatches are flagged |
+| 0 | Git, one-off price comparison and safe defaults | Work is recoverable, placeholder days are removed and NSE is off. In-app NSE checks are not being built |
 | 1 | Saved JSON reports | Reports can be reopened, compared and exported |
 | 2 | Analyze button, then the Claude plugin | Numbers are checked, and tests confirm keys are not saved or logged |
 | 3 | Rust core, device login and `monify` commands | Rust and TypeScript results match within set limits |
@@ -41,16 +63,29 @@ Steps 1 and 2 come first because every version of the app can use the same repor
 
 ### Step 0: safety and data checks
 
-- [ ] Agree a time when neither Claude nor ChatGPT is editing.
-- [ ] Set up Git. Before the first commit, check that `.env`, `.data`, `dist` and `node_modules` are ignored and that no keys are included.
-- [ ] Compare open, high, low and close prices with NSE. Closes already matched on 180 stock-days: 60 each for Reliance, TCS and HDFC Bank. Open, high and low have not been checked.
-- [ ] Allow for splits and bonuses when comparing. Show missing days as missing, not as matches.
-- [ ] Set the mismatch limit, then show a warning on affected results.
-- [ ] Test the NSE feed during market hours, and test the Desk while NSE is unavailable.
+- [x] Confirm nobody else is editing.
+- [x] Set up local Git, and check the first commit for private files and keys. Nothing has been uploaded. The restore point is commit `88c4d2a` on `main`.
+- [x] Compare prices once with NSE: two years of open, high, low and close for 10 stocks and 2 ETFs, with the comparison adjusted for bonuses. The comparison file was then deleted.
+- [x] Remove placeholder days from daily Yahoo prices.
+- [x] Turn NSE off by default, and check the Desk with it off.
+- [x] Show a failed or incomplete corporate-actions lookup as unavailable, not as "no actions".
+- [ ] Not built: NSE price checks inside Monify. They would use NSE's data in a paper-trading app.
+- [ ] Not tested: the live NSE feed during market hours, or a real NSE outage. Do not enable NSE for these tests without written permission.
+
+Results:
+
+- About 99% of the 23,704 compared values matched. The earlier match on 180 stock-days covered only recent closes for three stocks.
+- **18 March 2025** was a real session that Yahoo replaced with placeholders for all 12. Removing them avoids a false 0% return, but the session is still missing, so the next return covers two sessions.
+- **15 January 2026** was a holiday with placeholder prices. They are now removed.
+- **1 February 2025** was a real session missing from NSE's stock history. It is kept. For Reliance, the next session's previous close confirms the app's price.
+- **Still unresolved:** SBI differed on 27 days, including 18 March 2025, mostly in open, high or low. Other stocks had a few differences. These prices have not been changed, and Monify shows no warning.
+- **Still unresolved:** Hindustan Unilever fell 5% on its demerger date, 5 December 2025. Neither source adjusted for the demerger, so return, volatility and risk figures covering that day may be distorted.
 
 ### Step 1: saved JSON reports
 
-Flow: NSE and price data → Monify calculates → JSON is saved → the user clicks Analyze → AI explains → the app checks its numbers → the AI report is saved.
+> On hold. The design below was written before the NSE terms check. It must not save or send NSE data without written permission that covers both.
+
+Flow: licensed price data → Monify calculates → JSON is saved → the user clicks Analyze → AI explains → the app checks its numbers → the AI report is saved.
 
 A shortened example (`…` stands for the rest of the data):
 
@@ -59,17 +94,17 @@ A shortened example (`…` stands for the rest of the data):
   "schemaVersion": 1,
   "symbol": "RELIANCE.NS",
   "createdAt": "…",
-  "sources": [{ "name": "NSE", "asOf": "…", "delay": "1-3 min", "splitAdjusted": false }],
+  "sources": [{ "name": "Licensed provider", "asOf": "…", "splitAdjusted": true }],
   "metrics": { "vol20": 0.309, "var": { "breaches": 20, "expected": 12.3, "rejected": true } },
   "warnings": ["VaR model rejected"],
   "missing": []
 }
 ```
 
-- [ ] Give every metric a source. Adjusted price history and raw NSE quotes are separate sources.
+- [ ] Give every metric a source, with its date, adjustments and licence.
 - [ ] Never change a saved report. A refresh makes a new one.
 - [ ] Keep reports private to each user, and let users export and delete them.
-- [ ] Check NSE's storage terms before saving its data.
+- [ ] Confirm that each licence allows storage and sending data to an AI provider.
 
 ### Step 2: AI analysis
 
@@ -137,9 +172,10 @@ If `monify` is installed on a computer, it also works when the user connects to 
 
 ## Progress
 
-- [x] Desk, with 10 panels and 27 passing tests
+- [x] Desk, with 10 panels. Three need NSE data, which is off. All 30 tests pass
 - [x] `nse-bhavcopy` and `nse-cm-market` MCP servers installed for Claude Code
-- [ ] Step 0
+- [x] Step 0 safe fixes. The two unticked items above need permission
+- [ ] **Owner decision, needed before step 1**
 - [ ] Step 1
 - [ ] Step 2
 - [ ] Step 3
@@ -150,6 +186,9 @@ If `monify` is installed on a computer, it also works when the user connects to 
 
 ## Sources
 
+- [SEBI PR 27/2024](https://www.sebi.gov.in/sebi_data/attachdocs/nov-2024/1730717924773.pdf)
+- [SEBI price-data circular, May 2026](https://www.sebi.gov.in/legal/circulars/may-2026/norms-for-sharing-and-usage-of-price-data-for-educational-purposes_101293.html) (text not read)
+- [NSE terms of use](https://www.nseindia.com/static/nse-terms-of-use)
 - [NSE MCP setup and terms](https://www.nseindia.in/nse-mcp)
 - SEBI, secondary sources: [2026 compliance rules](https://www.mondaq.com/india/securities/1759228/sebis-new-digital-compliance-rules-what-investment-advisers-must-know-in-2026), [AI stock tips](https://srwealth.co.in/archives/blog/ai-stock-tips-evaluate-2026), [research analyst rules](https://algotest.in/blog/research-analysts-demystified-what-your-finfluencer-needs-to-do-now-sebi/), [registration guide](https://pridecons.com/blogs/sebi-registered-research-analyst-guide)
 - [Ratatui over SSH](https://www.github.com/ratatui-org/ratatui/discussions/643)

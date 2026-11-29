@@ -1,5 +1,7 @@
 // Read-only client for NSE India's public MCP servers (https://www.nseindia.in/nse-mcp).
-// NSE provides this data for information and learning, not for commercial products or real-time trading.
+// OFF BY DEFAULT. NSE's Terms of Use bar using its data for virtual trading or simulation, and bar storing it
+// without written permission (https://www.nseindia.com/static/nse-terms-of-use). Monify offers paper trading,
+// so set NSE_MCP=on only with NSE's written permission. Even then, do not save NSE data unless that permission covers it.
 // Live values run 1-3 minutes behind. NSE prices are NOT adjusted for splits or bonuses, so they are
 // shown as quotes only and never feed the return, volatility or risk models.
 
@@ -18,7 +20,7 @@ const TOOLS = {
 } as const
 type Tool = keyof typeof TOOLS
 
-export const nseEnabled = () => process.env.NSE_MCP !== 'off'
+export const nseEnabled = () => process.env.NSE_MCP === 'on'
 
 // ── transport ──
 
@@ -173,8 +175,8 @@ export function buildSecurity(symbol: string, quote: Json | null, actions: Json 
       volume: number(stock.volume), valueCrore: number(stock.value), high52: number(stock.fiftyTwoWeekHigh), low52: number(stock.fiftyTwoWeekLow),
       change30: number(stock.perChange30d), series: text(stock.series), asOf: text(stock.latestTimestamp),
     } : null,
-    // null means the request failed; an empty list means NSE reported no events.
-    actions: actions && Array.isArray(actions.actions) ? list(actions.actions).flatMap((raw) => {
+    // null means the lookup failed or was incomplete; an empty list means NSE reported no events.
+    actions: actions && !actions.error && !actions.warning && Array.isArray(actions.actions) ? list(actions.actions).flatMap((raw) => {
       const item = object(raw)
       const exDate = text(item.exDate)
       const purpose = text(item.purpose)

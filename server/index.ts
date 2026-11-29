@@ -95,7 +95,7 @@ authed.use('*', async (c, next) => {
 })
 
 authed.get('/portfolio', async (c) => c.json(await portfolio(c.get('user').id)))
-// NSE India data, shared between users through the cache in nseMcp.ts. Set NSE_MCP=off to disable.
+// NSE India data, shared between users through the cache in nseMcp.ts. Off unless NSE_MCP=on; see the terms note there.
 authed.use('/nse/*', async (c, next) => {
   if (!nseEnabled()) return c.json({ error: 'NSE data is turned off on this server.' }, 503)
   await next()

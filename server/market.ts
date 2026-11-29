@@ -2,6 +2,7 @@
 // Everything is cached in memory so many users polling the same symbol cost one upstream call.
 import { angelIndexChart, angelQuote } from './angelMarket.js'
 import { alpacaChart, alpacaQuote } from './alpacaMarket.js'
+import { dropPlaceholders } from './marketBars.js'
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (Monify)' }
 const BASE = 'https://query1.finance.yahoo.com'
@@ -134,7 +135,7 @@ export function chart(symbol: string, range: string): Promise<{ bars: Bar[]; sou
       if (c == null) return
       bars.push({ time, open: qd.open?.[k] ?? c, high: qd.high?.[k] ?? c, low: qd.low?.[k] ?? c, close: c, volume: qd.volume?.[k] ?? 0 })
     })
-    return { bars, source: 'yahoo' }
+    return { bars: i === '1d' ? dropPlaceholders(bars) : bars, source: 'yahoo' }
   })
 }
 

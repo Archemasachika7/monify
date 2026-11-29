@@ -13,6 +13,20 @@ export function latestMarketDay(bars: Bar[], market: 'IN' | 'US') {
   return bars.filter((bar) => marketDay(bar.time, market) === day)
 }
 
+/**
+ * Yahoo can fill a missing session or a holiday by repeating the last close with no volume.
+ * Those daily bars add false 0% returns, so remove them. All four prices must match the last kept close.
+ */
+export function dropPlaceholders(bars: Bar[]) {
+  const kept: Bar[] = []
+  for (const bar of bars) {
+    const prior = kept[kept.length - 1]
+    const repeated = prior && bar.volume === 0 && [bar.open, bar.high, bar.low, bar.close].every((price) => price === prior.close)
+    if (!repeated) kept.push(bar)
+  }
+  return kept
+}
+
 export function weeklyIndiaBars(bars: Bar[]) {
   const weeks = new Map<number, Bar>()
   for (const bar of bars) {
