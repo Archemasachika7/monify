@@ -1,0 +1,10 @@
+node_modules
+dist
+.data
+.git
+.impeccable
+.playwright-mcp
+.antideploy.json
+.env
+.env.*
+*.log

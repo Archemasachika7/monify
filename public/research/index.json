@@ -1,0 +1,15 @@
+{
+  "reports": [
+    {
+      "id": "hft-2026-07-27-to-2026-11-27",
+      "title": "HFT and prop-firm activity, late July to November 2026",
+      "window": {
+        "from": "2026-07-27",
+        "to": "2026-11-27"
+      },
+      "focus": "All firms, India weighted",
+      "generatedAt": "2026-11-26T20:16:59.742Z",
+      "findings": 16
+    }
+  ]
+}

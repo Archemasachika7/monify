@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react'
+
+// Responsive price area chart with a hover crosshair. Flat fill, no gradients.
+// Coordinates are computed from the measured width so the stroke never stretches.
+
+export interface Point { time: number; close: number }
+
+export function AreaChart({ points, up, height = 200, tone = 'light', format, timeFormat, label }: {
+  points: Point[] | null
+  up: boolean
+  height?: number
+  tone?: 'light' | 'dark'
+  format: (v: number) => string
+  timeFormat: (t: number) => string
+  label: string
+}) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(0)
+  const [hover, setHover] = useState<number | null>(null)
+
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const dark = tone === 'dark'
+  const color = up ? (dark ? '#3ddc97' : 'var(--up)') : (dark ? '#ff8a8a' : 'var(--down)')
+  const ring = dark ? '#0b1530' : 'var(--panel)'
+
+  if (!points || points.length < 2 || !w) {
+    return <div ref={wrap} style={{ height }} className={`w-full rounded-xl ${points ? '' : 'animate-pulse'} ${dark ? 'bg-white/5' : 'bg-sunk'}`} />
+  }
+
+  const vals = points.map((p) => p.close)
+  const min = Math.min(...vals), max = Math.max(...vals)
+  const span = max - min || 1
+  const top = 14, bottom = 6
+  const x = (i: number) => (i / (points.length - 1)) * w
+  const y = (v: number) => top + (1 - (v - min) / span) * (height - top - bottom)
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.close).toFixed(1)}`).join('')
+  const base = y(points[0].close)
+  const h = hover != null ? points[hover] : null
+
+  const move = (clientX: number) => {
+    const r = wrap.current!.getBoundingClientRect()
+    const i = Math.round(((clientX - r.left) / r.width) * (points.length - 1))
+    setHover(Math.max(0, Math.min(points.length - 1, i)))
+  }
+
+  return (
+    <div ref={wrap} className="relative w-full touch-pan-y select-none" style={{ height }}
+      onPointerMove={(e) => move(e.clientX)} onPointerDown={(e) => move(e.clientX)} onPointerLeave={() => setHover(null)}
+      role="img" aria-label={`${label} price chart, ${format(points[0].close)} to ${format(points[points.length - 1].close)}`}>
+      <svg width={w} height={height} className="block overflow-visible" aria-hidden>
+        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={0} x2={w} y1={height * f} y2={height * f} stroke={dark ? 'rgba(203,214,237,0.10)' : 'var(--line)'} strokeDasharray="2 5" />)}
+        <line x1={0} x2={w} y1={base} y2={base} stroke={dark ? 'rgba(203,214,237,0.45)' : 'var(--muted)'} strokeOpacity={0.6} strokeDasharray="4 4" />
+        <path d={`${line}L${w},${height}L0,${height}Z`} fill={color} opacity={dark ? 0.13 : 0.08} />
+        <path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {h ? (
+          <>
+            <line x1={x(hover!)} x2={x(hover!)} y1={0} y2={height} stroke={dark ? 'rgba(255,255,255,0.35)' : 'var(--muted)'} strokeWidth={1} />
+            <circle cx={x(hover!)} cy={y(h.close)} r={5} fill={color} stroke={ring} strokeWidth={2} />
+          </>
+        ) : (
+          <circle cx={w} cy={y(vals[vals.length - 1])} r={4.5} fill={color} stroke={ring} strokeWidth={2} />
+        )}
+      </svg>
+      {h && (
+        <div className={`pointer-events-none absolute -top-2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg px-2.5 py-1 text-xs ${dark ? 'bg-white text-market-night' : 'border border-line bg-panel text-ink'}`}
+          style={{ left: Math.max(70, Math.min(w - 70, x(hover!))) }}>
+          <span className="num font-bold">{format(h.close)}</span>
+          <span className={`ml-1.5 ${dark ? 'opacity-60' : 'text-muted'}`}>{timeFormat(h.time)}</span>
+        </div>
+      )}
+    </div>
+  )
+}

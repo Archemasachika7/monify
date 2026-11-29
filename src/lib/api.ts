@@ -1,0 +1,87 @@
+// Typed client for the Monify API (same origin; cookies carry the session).
+export type MarketSource = 'angel-one' | 'yahoo' | 'alpaca-iex' | 'alpaca-sip'
+
+export interface Quote {
+  symbol: string; name: string; exchange: string; currency: string; type: string
+  source?: MarketSource
+  price: number; prevClose: number; change: number; changePct: number
+  open: number | null; dayHigh: number | null; dayLow: number | null; high52: number | null; low52: number | null
+  volume: number | null; marketOpen: boolean; time: number
+}
+export interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number }
+export interface User { id: number; email: string; name: string; created_at: string }
+export interface Fund { currency: string; cash: number; startCash: number; invested: number; current: number; netWorth: number; totalPnl: number; realizedPnl: number; dayChange: number }
+export interface Holding { symbol: string; name: string; currency: string; qty: number; avg_price: number; ltp: number; invested: number; current: number; pnl: number; pnlPct: number; dayChange: number; dayChangePct: number }
+export interface Portfolio { funds: Fund[]; holdings: Holding[] }
+export interface Order {
+  id: number; symbol: string; name: string; currency: string; side: 'BUY' | 'SELL'; type: 'MARKET' | 'LIMIT'; qty: number
+  limit_price: number | null; status: 'OPEN' | 'FILLED' | 'CANCELLED' | 'REJECTED'; fill_price: number | null; charges: number
+  pnl: number | null; source: string; note: string | null; created_at: string; filled_at: string | null
+}
+export interface WatchItem { symbol: string; name: string; quote: Quote | null }
+export interface Script { id: number; name: string; symbol: string; code: string; updated_at: string }
+export interface SearchResult { symbol: string; name: string; exchange: string; type: string }
+export interface IndexItem { symbol: string; label: string; quote: Quote | null }
+
+export interface NseMove { name: string; symbol: string | null; last: number; changePct: number }
+type NseRatio = { current: number; percentile: number } | null
+export interface NseOverview {
+  asOf: string | null; final: boolean; indices: NseMove[]; vix: NseMove | null; vixPercentile: number | null
+  breadth: { advanced: number; declined: number; unchanged: number } | null
+  yearly: { highs: number | null; lows: number | null }
+  gainers: NseMove[]; losers: NseMove[]; sectors: NseMove[]
+  valuation: { date: string | null; from: string | null; pe: NseRatio; pb: NseRatio; dividendYield: NseRatio }
+  turnover: { date: string | null; stocks: { symbol: string; close: number; changePct: number; value: number }[] }
+  missing: string[]
+}
+export interface NseSecurity {
+  symbol: string
+  quote: {
+    last: number; prevClose: number; changePct: number | null; open: number | null; high: number | null; low: number | null
+    volume: number | null; valueCrore: number | null; high52: number | null; low52: number | null; change30: number | null
+    series: string | null; asOf: string | null
+  } | null
+  actions: { exDate: string; purpose: string; type: string; factor: number }[] | null
+}
+
+export class ApiError extends Error {
+  status: number
+  constructor(msg: string, status: number) { super(msg); this.status = status }
+}
+
+async function req<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+  const r = await fetch(`/api${path}`, {
+    ...init,
+    credentials: 'same-origin',
+    headers: init?.json !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: init?.json !== undefined ? JSON.stringify(init.json) : init?.body,
+  })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw new ApiError(data.error ?? `Request failed (${r.status})`, r.status)
+  return data as T
+}
+
+export const api = {
+  me: () => req<{ user: User | null }>('/me'),
+  signup: (b: { name: string; email: string; password: string }) => req('/auth/signup', { method: 'POST', json: b }),
+  login: (b: { email: string; password: string }) => req('/auth/login', { method: 'POST', json: b }),
+  logout: () => req('/auth/logout', { method: 'POST', json: {} }),
+  quotes: (symbols: string[]) => req<{ quotes: Quote[] }>(`/quote?symbols=${encodeURIComponent(symbols.join(','))}`),
+  indices: () => req<{ indices: IndexItem[] }>('/indices'),
+  chart: (symbol: string, range: string) => req<{ bars: Bar[]; source?: MarketSource }>(`/chart?symbol=${encodeURIComponent(symbol)}&range=${range}`),
+  search: (q: string) => req<{ results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}`),
+  nseOverview: () => req<NseOverview>('/nse/overview'),
+  nseSecurity: (symbol: string) => req<NseSecurity>(`/nse/security?symbol=${encodeURIComponent(symbol)}`),
+  portfolio: () => req<Portfolio>('/portfolio'),
+  reset: () => req('/account/reset', { method: 'POST', json: {} }),
+  orders: () => req<{ orders: Order[] }>('/orders'),
+  place: (b: { symbol: string; side: 'BUY' | 'SELL'; type: 'MARKET' | 'LIMIT'; qty: number; limitPrice?: number | null; source?: string }) =>
+    req<{ order: Order }>('/orders', { method: 'POST', json: b }),
+  cancel: (id: number) => req(`/orders/${id}`, { method: 'DELETE' }),
+  watchlist: () => req<{ items: WatchItem[] }>('/watchlist'),
+  watch: (symbol: string) => req('/watchlist', { method: 'POST', json: { symbol } }),
+  unwatch: (symbol: string) => req(`/watchlist/${encodeURIComponent(symbol)}`, { method: 'DELETE' }),
+  scripts: () => req<{ scripts: Script[] }>('/scripts'),
+  saveScript: (b: Partial<Script>) => req<{ script: Script }>('/scripts', { method: 'POST', json: b }),
+  deleteScript: (id: number) => req(`/scripts/${id}`, { method: 'DELETE' }),
+}

@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+/* Broker-app look: light page, white cards, 1px borders, green/red only for gains and losses.
+   Flat surfaces only: no gradients, no glow. */
+:root {
+  --bg: #f5f6f8; --panel: #ffffff; --sunk: #f0f2f5; --ink: #16191f; --muted: #6b7280;
+  --line: #e4e7ec; --up: #059669; --down: #dc2626; --accent: #2563eb; --warn: #b45309;
+  --up-soft: #e8f6f0; --down-soft: #fdecec; --warn-soft: #fdf3e4; --accent-soft: #eaf0fe;
+  --up-ink: #047857;
+  --on-accent: #ffffff;
+  --market-night: #0b1530;
+  --market-panel: #18294c;
+  --market-mist: #cbd6ed;
+  --market-paper: #e7eefb;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0e1014; --panel: #161920; --sunk: #1d2129; --ink: #eef0f3; --muted: #9aa1ac;
+  --line: #262b34; --up: #22c17a; --down: #f26b6f; --accent: #6b95ff; --warn: #e3a63c;
+  --up-soft: #12261d; --down-soft: #2c1617; --warn-soft: #2a2112; --accent-soft: #172036;
+  --up-ink: var(--up);
+  --on-accent: #0b1530;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-up: var(--up-ink);
+  --color-down: var(--down);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn);
+  --color-up-soft: var(--up-soft);
+  --color-down-soft: var(--down-soft);
+  --color-warn-soft: var(--warn-soft);
+  --color-accent-soft: var(--accent-soft);
+  --color-market-night: var(--market-night);
+  --color-market-panel: var(--market-panel);
+  --color-market-mist: var(--market-mist);
+  --color-market-paper: var(--market-paper);
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+}
+
+html, body { background: var(--bg); color: var(--ink); }
+body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.bg-market-night :focus-visible, .bg-market-panel :focus-visible { outline-color: var(--market-mist); }
+.bg-market-night .brand-mark { border-radius: 7px; box-shadow: 0 0 0 1px #8eabff55; }
+::selection { background: var(--market-paper); color: var(--market-night); }
+a { text-underline-offset: 0.2em; }
+/* Card surface: flat panel, 1px border, a neutral contact shadow (no coloured glow). */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); }
+:root[data-theme="dark"] .card { box-shadow: none; }
+.scroll-thin { scrollbar-width: none; }
+.scroll-thin::-webkit-scrollbar { display: none; }
+
+/* ── Landing motion system (motion-faithful to phenom.com: values measured from its CSS) ── */
+:root { --font-display: "Fraunces", Georgia, serif; --font-pixel: "VT323", ui-monospace, monospace; }
+.font-display { font-family: var(--font-display); letter-spacing: -0.03em; line-height: 1.1; }
+.font-pixel { font-family: var(--font-pixel); letter-spacing: 0.03em; text-transform: uppercase; }
+
+/* idle float: translateY 0 → 14px, 2s, alternate, forever */
+@keyframes idle-float { from { transform: translateY(0); } to { transform: translateY(14px); } }
+.idle-float { animation: idle-float 2s ease-in-out infinite alternate; }
+.idle-float-slow { animation: idle-float 2.8s ease-in-out infinite alternate; }
+
+/* twinkling flat star dots (no glow) */
+@keyframes twinkle { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.9; } }
+.twinkle { animation: twinkle 3.2s ease-in-out infinite; }
+
+/* scroll cue: chevron opacity 0.25 ↔ 1 */
+@keyframes chevron-fade { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.chevron-fade { animation: chevron-fade 1.6s ease-in-out infinite; }
+
+/* button hover: right padding tightens and a 7px square slides in after the label, 0.3s ease-out */
+.btn-dot { display: inline-flex; align-items: center; transition: all 0.3s cubic-bezier(0, 0, 0.2, 1); }
+.btn-dot::after { content: ""; display: inline-block; width: 0; height: 0; opacity: 0; background: currentColor; transition: all 0.3s cubic-bezier(0, 0, 0.2, 1); }
+.btn-dot:hover { padding-right: 1.5rem; }
+.btn-dot:hover::after { width: 7px; height: 7px; margin-left: 0.5rem; opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .idle-float, .idle-float-slow, .twinkle, .chevron-fade { animation: none; }
+}

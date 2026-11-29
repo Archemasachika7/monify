@@ -1,0 +1,211 @@
+import { Hono, type Context } from 'hono'
+import { serve } from '@hono/node-server'
+import { serveStatic } from '@hono/node-server/serve-static'
+import { secureHeaders } from 'hono/secure-headers'
+import { compress } from 'hono/compress'
+import { readFile } from 'node:fs/promises'
+import { db, dbKind, initDb } from './db'
+import { currentUser, endSession, hashPassword, startSession, validEmail, verifyPassword, type User } from './auth'
+import { nseEnabled, nseOverview, nseSecurity, nseSymbol } from './nseMcp'
+import { INDICES, chart, normSymbol, quote, quotes, search } from './market'
+import { TradeError, cancelOrder, matchOpen, placeOrder, portfolio, resetDemo, setupDemo } from './trading'
+
+type Env = { Variables: { user: User } }
+const app = new Hono<Env>()
+
+app.use('*', secureHeaders({ crossOriginEmbedderPolicy: false, contentSecurityPolicy: undefined }))
+app.use('/api/*', compress())
+
+const bad = (c: Context, msg: string, code: 400 | 401 | 404 | 409 | 429 = 400) => c.json({ error: msg }, code)
+const body = async (c: Context) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+
+// ── simple per-IP throttle for auth endpoints ──
+const hits = new Map<string, number[]>()
+function throttled(c: Context, max = 10, windowMs = 60_000) {
+  const ip = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0] ?? 'local'
+  const now = Date.now()
+  const list = (hits.get(ip) ?? []).filter((t) => now - t < windowMs)
+  list.push(now)
+  hits.set(ip, list)
+  return list.length > max
+}
+
+app.get('/api/health', (c) => c.json({ ok: true, db: dbKind }))
+
+// ── auth ──
+app.post('/api/auth/signup', async (c) => {
+  if (throttled(c)) return bad(c, 'Too many attempts. Wait a minute.', 429)
+  const b = await body(c)
+  const name = String(b.name ?? '').trim().slice(0, 80)
+  const email = String(b.email ?? '').trim().toLowerCase()
+  const password = String(b.password ?? '')
+  if (!name) return bad(c, 'Enter your name.')
+  if (!validEmail(email)) return bad(c, 'Enter a valid email address.')
+  if (password.length < 8) return bad(c, 'Password must be at least 8 characters.')
+  const exists = await db('SELECT 1 FROM users WHERE email=$1', [email])
+  if (exists.length) return bad(c, 'An account with this email already exists. Log in instead.', 409)
+  const [u] = await db<{ id: number }>('INSERT INTO users (email, name, pass_hash) VALUES ($1,$2,$3) RETURNING id',
+    [email, name, await hashPassword(password)])
+  await setupDemo(u.id)
+  await startSession(c, u.id)
+  return c.json({ ok: true })
+})
+
+app.post('/api/auth/login', async (c) => {
+  if (throttled(c)) return bad(c, 'Too many attempts. Wait a minute.', 429)
+  const b = await body(c)
+  const email = String(b.email ?? '').trim().toLowerCase()
+  const [u] = await db<{ id: number; pass_hash: string }>('SELECT id, pass_hash FROM users WHERE email=$1', [email])
+  if (!u || !(await verifyPassword(String(b.password ?? ''), u.pass_hash))) return bad(c, 'Email or password is wrong.', 401)
+  await startSession(c, u.id)
+  return c.json({ ok: true })
+})
+
+app.post('/api/auth/logout', async (c) => { await endSession(c); return c.json({ ok: true }) })
+
+app.get('/api/me', async (c) => {
+  const u = await currentUser(c)
+  return c.json({ user: u })
+})
+
+// ── public market data ──
+app.get('/api/quote', async (c) => {
+  const syms = (c.req.query('symbols') ?? '').split(',').filter(Boolean)
+  if (!syms.length) return bad(c, 'symbols required')
+  return c.json({ quotes: await quotes(syms) })
+})
+app.get('/api/indices', async (c) => {
+  const qs = await quotes(INDICES.map((i) => i.symbol))
+  return c.json({ indices: INDICES.map((i) => ({ ...i, quote: qs.find((x) => x.symbol === i.symbol) ?? null })) })
+})
+app.get('/api/chart', async (c) => {
+  try {
+    return c.json(await chart(c.req.query('symbol') ?? '', c.req.query('range') ?? '6M'))
+  } catch (e) { return bad(c, (e as Error).message, 404) }
+})
+app.get('/api/search', async (c) => c.json({ results: await search(c.req.query('q') ?? '').catch(() => []) }))
+
+// ── everything below needs a session ──
+const authed = new Hono<Env>()
+authed.use('*', async (c, next) => {
+  const u = await currentUser(c)
+  if (!u) return bad(c, 'Please log in.', 401)
+  c.set('user', u)
+  await next()
+})
+
+authed.get('/portfolio', async (c) => c.json(await portfolio(c.get('user').id)))
+// NSE India data, shared between users through the cache in nseMcp.ts. Set NSE_MCP=off to disable.
+authed.use('/nse/*', async (c, next) => {
+  if (!nseEnabled()) return c.json({ error: 'NSE data is turned off on this server.' }, 503)
+  await next()
+})
+authed.get('/nse/overview', async (c) => {
+  try { return c.json(await nseOverview()) } catch (e) {
+    console.error('[nse]', (e as Error).message)
+    return c.json({ error: 'NSE data is unavailable right now. It will retry shortly.' }, 502)
+  }
+})
+authed.get('/nse/security', async (c) => {
+  const symbol = nseSymbol(c.req.query('symbol') ?? '')
+  if (!symbol) return bad(c, 'Enter an NSE stock, such as RELIANCE.NS.')
+  try { return c.json(await nseSecurity(symbol)) } catch (e) {
+    console.error('[nse]', (e as Error).message)
+    return c.json({ error: 'NSE data is unavailable right now. It will retry shortly.' }, 502)
+  }
+})
+
+authed.post('/account/reset', async (c) => { await resetDemo(c.get('user').id); return c.json({ ok: true }) })
+
+authed.get('/orders', async (c) => {
+  const uid = c.get('user').id
+  await matchOpen(uid)
+  return c.json({ orders: await db('SELECT * FROM orders WHERE user_id=$1 ORDER BY id DESC LIMIT 300', [uid]) })
+})
+authed.post('/orders', async (c) => {
+  const b = await body(c)
+  try {
+    const order = await placeOrder(c.get('user').id, {
+      symbol: String(b.symbol ?? ''), side: b.side as 'BUY', type: b.type as 'MARKET', qty: Number(b.qty),
+      limitPrice: b.limitPrice == null ? null : Number(b.limitPrice), source: String(b.source ?? 'manual'),
+    })
+    return c.json({ order })
+  } catch (e) {
+    if (e instanceof TradeError) return bad(c, e.message)
+    throw e
+  }
+})
+authed.delete('/orders/:id', async (c) => {
+  try { await cancelOrder(c.get('user').id, Number(c.req.param('id'))); return c.json({ ok: true }) }
+  catch (e) { if (e instanceof TradeError) return bad(c, e.message); throw e }
+})
+
+authed.get('/watchlist', async (c) => {
+  const rows = await db<{ symbol: string; name: string }>('SELECT symbol, name FROM watchlist WHERE user_id=$1 ORDER BY added_at', [c.get('user').id])
+  const qs = await quotes(rows.map((r) => r.symbol))
+  return c.json({ items: rows.map((r) => ({ ...r, quote: qs.find((x) => x.symbol === r.symbol) ?? null })) })
+})
+authed.post('/watchlist', async (c) => {
+  const b = await body(c)
+  const sym = normSymbol(String(b.symbol ?? ''))
+  const qt = await quote(sym).catch(() => null)
+  if (!qt) return bad(c, 'Unknown symbol.', 404)
+  const [{ n }] = await db<{ n: number }>('SELECT COUNT(*)::int AS n FROM watchlist WHERE user_id=$1', [c.get('user').id])
+  if (Number(n) >= 50) return bad(c, 'Watchlist is full (50).')
+  await db('INSERT INTO watchlist (user_id, symbol, name) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [c.get('user').id, qt.symbol, qt.name])
+  return c.json({ ok: true })
+})
+authed.delete('/watchlist/:symbol', async (c) => {
+  await db('DELETE FROM watchlist WHERE user_id=$1 AND symbol=$2', [c.get('user').id, normSymbol(c.req.param('symbol'))])
+  return c.json({ ok: true })
+})
+
+authed.get('/scripts', async (c) =>
+  c.json({ scripts: await db('SELECT id, name, symbol, code, updated_at FROM scripts WHERE user_id=$1 ORDER BY updated_at DESC', [c.get('user').id]) }))
+authed.post('/scripts', async (c) => {
+  const b = await body(c)
+  const name = String(b.name ?? 'Untitled strategy').slice(0, 80)
+  const code = String(b.code ?? '').slice(0, 50_000)
+  const symbol = normSymbol(String(b.symbol ?? 'RELIANCE.NS'))
+  if (b.id) {
+    const r = await db('UPDATE scripts SET name=$1, code=$2, symbol=$3, updated_at=now() WHERE id=$4 AND user_id=$5 RETURNING id, name, symbol, code, updated_at',
+      [name, code, symbol, Number(b.id), c.get('user').id])
+    if (!r.length) return bad(c, 'Script not found.', 404)
+    return c.json({ script: r[0] })
+  }
+  const [s] = await db('INSERT INTO scripts (user_id, name, symbol, code) VALUES ($1,$2,$3,$4) RETURNING id, name, symbol, code, updated_at',
+    [c.get('user').id, name, symbol, code])
+  return c.json({ script: s })
+})
+authed.delete('/scripts/:id', async (c) => {
+  await db('DELETE FROM scripts WHERE id=$1 AND user_id=$2', [Number(c.req.param('id')), c.get('user').id])
+  return c.json({ ok: true })
+})
+
+app.route('/api', authed)
+
+// Cron-friendly: fill pending orders for everyone (call e.g. every 5 min during market hours).
+app.get('/api/cron/match', async (c) => {
+  if (process.env.CRON_SECRET && c.req.query('key') !== process.env.CRON_SECRET) return bad(c, 'forbidden', 401)
+  const users = await db<{ user_id: number }>(`SELECT DISTINCT user_id FROM orders WHERE status='OPEN'`)
+  for (const u of users) await matchOpen(u.user_id).catch(() => {})
+  return c.json({ checked: users.length })
+})
+
+app.notFound((c) => (c.req.path.startsWith('/api/') ? bad(c, 'Not found', 404) : c.text('Not found', 404)))
+app.onError((e, c) => { console.error(e); return c.json({ error: 'Something went wrong. Try again.' }, 500) })
+
+// ── built SPA ──
+app.use('/assets/*', serveStatic({ root: './dist', onFound: (_p, c) => { c.header('Cache-Control', 'public, max-age=31536000, immutable') } }))
+app.use('*', serveStatic({ root: './dist' }))
+let indexHtml = ''
+app.get('*', async (c) => {
+  if (c.req.path.startsWith('/api/')) return bad(c, 'Not found', 404)
+  indexHtml ||= await readFile('./dist/index.html', 'utf8').catch(() => '<p>Run npm run build first.</p>')
+  return c.html(indexHtml)
+})
+
+const port = Number(process.env.PORT ?? 8787)
+const hostname = process.env.MONIFY_HOST ?? '0.0.0.0'
+await initDb()
+serve({ fetch: app.fetch, port, hostname }, () => console.log(`[monify] listening on ${hostname}:${port}`))

@@ -1,0 +1,349 @@
+{
+  "id": "hft-2026-07-27-to-2026-11-27",
+  "title": "HFT and prop-firm activity, late July to November 2026",
+  "window": {
+    "from": "2026-07-27",
+    "to": "2026-11-27"
+  },
+  "focus": "All firms, India weighted",
+  "generatedAt": "2026-11-26T20:16:59.742Z",
+  "summary": [
+    "India: SEBI's August 2026 study shows proprietary trading firms made ₹44,483 crore gross in equity derivatives in FY26, almost all of it (99% for prop and FPIs combined) by entities that trade with algorithms, while 87.7% of individual traders lost money.",
+    "India's options liquidity rests on very few firms: the top 10 prop traders did 85% of prop index-options turnover and earned 74.5% of the category's gross profit.",
+    "Record year, uneven quarter: Citadel Securities (over $15 billion in nine months) and Jane Street (over $40 billion by mid-August) were reported past their full-year 2025 records, but Q3 cooled for some as volatility fell.",
+    "Jane Street reportedly lost about $15 billion in July, its first losing month in about a decade, tied to an AI-focused hedge fund stake rather than its market making.",
+    "Prediction markets became a new venue for trading firms: Susquehanna prices Cantor's Kalshi block trades, Jump has a dedicated team, and HRT reportedly began trading on Kalshi.",
+    "In India, Jane Street's challenge to SEBI's 2025 interim order reached the Securities Appellate Tribunal, which reserved its order on 21 October 2026."
+  ],
+  "themes": [
+    {
+      "name": "India index options",
+      "takeaway": "Profits in India's derivatives market flow to a small group of algorithmic prop firms, many of them global, while individual traders lose in aggregate, mostly in options near expiry."
+    },
+    {
+      "name": "Volatility drives market-making revenue",
+      "takeaway": "Market makers earn more when markets move and volumes rise. Q3 2026 showed the flip side: Flow Traders' income fell 43% quarter on quarter as volatility dropped."
+    },
+    {
+      "name": "Prediction markets",
+      "takeaway": "Event contracts on Kalshi and Polymarket are being treated like any other market to make prices in, with dedicated desks and equity stakes in the venues."
+    },
+    {
+      "name": "Regulation and risk",
+      "takeaway": "The Jane Street–SEBI case and Jane Street's July loss both show that regulatory and position risk sit alongside the trading edge."
+    }
+  ],
+  "findings": [
+    {
+      "firm": "Prop traders in India (SEBI data)",
+      "theme": "India index options",
+      "date": "2026-08-21",
+      "claim": "Proprietary traders earned gross trading profits of ₹44,483 crore in India's equity derivatives segment in FY26, down 3% from ₹45,955 crore in FY25. Options supplied ₹43,420 crore of it. These are gross figures before transaction costs. SEBI notes the prop category includes global firms registered as proprietary trading members in India.",
+      "confidence": "filed",
+      "sources": [
+        {
+          "title": "Profitability of Individual Traders in the Equity Derivatives Segment (FY25–FY26)",
+          "url": "https://www.sebi.gov.in/reports-and-statistics/research/aug-2026/study-profitability-of-individual-traders-in-the-equity-derivatives-segment-fy25-fy26-_103835.html",
+          "publisher": "SEBI",
+          "date": "2026-08-21"
+        },
+        {
+          "title": "Proprietary traders' derivatives profits fall in FY26, says Sebi study",
+          "url": "https://www.businesstoday.in/markets/story/proprietary-traders-derivatives-profits-fall-in-fy26-says-sebi-study-550558-2026-08-21",
+          "publisher": "Business Today",
+          "date": "2026-08-21"
+        }
+      ]
+    },
+    {
+      "firm": "Prop traders in India (SEBI data)",
+      "theme": "Algorithmic trading",
+      "date": "2026-08-21",
+      "claim": "SEBI found that 99% of the gross profit of FPIs and proprietary traders came from algo entities (those placing at least one algorithmic order in the year). In FY26, 323 of 693 prop traders (47%) and 372 of 432 FPIs (86%) traded through algorithms; prop algo entities at NSE rose from 279 in FY24 to 323 in FY26. Only 15% of 84.2 lakh individuals used an algo, a figure SEBI says overstates real use.",
+      "confidence": "filed",
+      "sources": [
+        {
+          "title": "Profitability of Individual Traders in the Equity Derivatives Segment (FY25–FY26), section 6.18",
+          "url": "https://www.sebi.gov.in/reports-and-statistics/research/aug-2026/study-profitability-of-individual-traders-in-the-equity-derivatives-segment-fy25-fy26-_103835.html",
+          "publisher": "SEBI",
+          "date": "2026-08-21"
+        }
+      ]
+    },
+    {
+      "firm": "Prop traders in India (SEBI data)",
+      "theme": "Liquidity concentration",
+      "date": "2026-08-21",
+      "claim": "Prop desks account for about 60% of India's equity-derivatives turnover. In index options, the top 5 prop entities did 62% of prop turnover and the top 10 did 85%. The top 10 prop traders (2.3% of the category) earned ₹33,124 crore, 74.5% of the category's gross profit. SEBI concludes that options liquidity is closely tied to the participation of these few large firms.",
+      "confidence": "filed",
+      "sources": [
+        {
+          "title": "Profitability of Individual Traders in the Equity Derivatives Segment (FY25–FY26), sections 6.19–6.21",
+          "url": "https://www.sebi.gov.in/reports-and-statistics/research/aug-2026/study-profitability-of-individual-traders-in-the-equity-derivatives-segment-fy25-fy26-_103835.html",
+          "publisher": "SEBI",
+          "date": "2026-08-21"
+        }
+      ]
+    },
+    {
+      "firm": "Individual traders in India (SEBI data)",
+      "theme": "India index options",
+      "date": "2026-08-21",
+      "claim": "Aggregate net losses of individual traders fell 18% to ₹91,685 crore in FY26 from a revised ₹1.12 lakh crore in FY25, and 87.7% of individuals were loss-makers (90.9% in FY25). Options accounted for 92% of aggregate individual losses, and individuals paid about ₹25,000 crore in transaction costs. Active individual traders fell 18%, from 106.2 lakh to 87.5 lakh.",
+      "confidence": "filed",
+      "sources": [
+        {
+          "title": "Profitability of Individual Traders in the Equity Derivatives Segment (FY25–FY26), executive summary",
+          "url": "https://www.sebi.gov.in/reports-and-statistics/research/aug-2026/study-profitability-of-individual-traders-in-the-equity-derivatives-segment-fy25-fy26-_103835.html",
+          "publisher": "SEBI",
+          "date": "2026-08-21"
+        }
+      ]
+    },
+    {
+      "firm": "Jane Street",
+      "theme": "Regulation (India)",
+      "date": "2026-10-21",
+      "claim": "The Securities Appellate Tribunal reserved its judgment on Jane Street group entities' appeals against SEBI's interim order alleging manipulation of the BANKNIFTY and NIFTY indices. Jane Street sought counterparty trade details it said SEBI had not disclosed; SEBI said it had shared about 10 GB of material relied on and called further demands an attempt to delay. Jane Street denies manipulation.",
+      "confidence": "reported",
+      "sources": [
+        {
+          "title": "SAT Reserves Order On Jane Street's Plea Over SEBI's Non-Disclosure Of Relevant Documents",
+          "url": "https://www.livelawbiz.com/securities-law/sat/securities-appellate-tribunal-reserves-order-jane-street-challenge-sebi-non-disclosure-relevant-documents-555493",
+          "publisher": "LiveLaw",
+          "date": "2026-10-21"
+        },
+        {
+          "title": "SEBI Says Jane Street's Appeal for More Details a Delaying Ploy",
+          "url": "https://www.bloomberg.com/news/articles/2026-10-06/sebi-says-jane-street-s-appeal-for-more-details-a-delaying-ploy",
+          "publisher": "Bloomberg",
+          "date": "2026-10-06"
+        }
+      ]
+    },
+    {
+      "firm": "Jane Street",
+      "theme": "Revenue and risk",
+      "date": "2026-08-14",
+      "claim": "Jane Street lost roughly $15 billion in July 2026, its first monthly decline in about a decade, linked to its stake in AI-focused hedge fund Situational Awareness and tech positions during a sell-off. It still had more than $40 billion of net trading revenue for the year by mid-August, above its $39.6 billion for all of 2025. The FT first reported the loss from lender disclosures; reports also describe about $11 billion of public debt being moved to private investors.",
+      "confidence": "reported",
+      "sources": [
+        {
+          "title": "Jane Street Lost $15 Billion in Its First Down Month in a Decade",
+          "url": "https://www.bloomberg.com/news/articles/2026-08-14/jane-street-took-15-billion-loss-in-july-as-ai-stocks-slumped",
+          "publisher": "Bloomberg",
+          "date": "2026-08-14"
+        },
+        {
+          "title": "Jane Street takes $15 billion hit following tech sell-off, FT reports",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/jane-street-takes-15-billion-222108224.html",
+          "publisher": "Investing.com via Yahoo Finance",
+          "date": "2026-08-15"
+        }
+      ]
+    },
+    {
+      "firm": "Citadel Securities",
+      "theme": "Revenue",
+      "date": "2026-11-24",
+      "claim": "Citadel Securities had more than $15 billion of net trading revenue in the first nine months of 2026, already above its full-year 2025 record. Q3 revenue was more than $3.4 billion, up 29%, with net income of roughly $1.19 billion, up about 13%. Figures are from a Bloomberg report; the firm is private.",
+      "confidence": "reported",
+      "sources": [
+        {
+          "title": "Citadel Securities Trading Revenue Surpasses 2025 Record in Nine Months",
+          "url": "https://www.bloomberg.com/news/articles/2026-11-24/citadel-securities-trading-revenue-already-tops-full-year-record",
+          "publisher": "Bloomberg",
+          "date": "2026-11-24"
+        },
+        {
+          "title": "Citadel Securities tops 2025 revenue record in 9 months",
+          "url": "https://uk.investing.com/news/stock-market-news/citadel-securities-tops-2025-revenue-record-in-9-months-5002416",
+          "publisher": "Investing.com",
+          "date": "2026-11-24"
+        }
+      ]
+    },
+    {
+      "firm": "Hudson River Trading",
+      "theme": "Revenue",
+      "date": "2026-08-19",
+      "claim": "Hudson River Trading took in $11.4 billion of trading revenue in Q2 2026, with net income of $7.4 billion, according to people familiar with the private figures. A later report headlined that its nine-month 2026 revenue broke its full-year 2025 record (reported by Bloomberg as $12.3 billion).",
+      "confidence": "reported",
+      "sources": [
+        {
+          "title": "HRT's Record Quarter, Jane Street's $15B Loss",
+          "url": "https://www.briefs.co/news/hrt-s-record-quarter-coincides-with-jane-street-s-billion-do/",
+          "publisher": "Briefs (citing Bloomberg)",
+          "date": "2026-08-19"
+        },
+        {
+          "title": "Hudson River Trading's 9-month revenue breaks 2025's full-year record",
+          "url": "https://seekingalpha.com/news/4676547-hudson-river-trading-9-month-revenue-breaks-2025s-full-year-record",
+          "publisher": "Seeking Alpha"
+        },
+        {
+          "title": "Hudson River's 2025 Trading Revenue Set for Record $12.3 Billion",
+          "url": "https://www.bloomberg.com/news/articles/2026-01-13/hudson-river-s-2025-trading-revenue-set-for-record-12-3-billion",
+          "publisher": "Bloomberg",
+          "date": "2026-01-13"
+        }
+      ]
+    },
+    {
+      "firm": "Hudson River Trading",
+      "theme": "Prediction markets",
+      "date": "2026-11-04",
+      "claim": "HRT reportedly began trading on Kalshi about a month before early November 2026, from its futures team and in Kalshi's up-down markets, while avoiding sports and other non-financial events. It also invested in Kalshi's $1 billion round that valued the platform at $40 billion.",
+      "confidence": "reported",
+      "sources": [
+        {
+          "title": "Hudson River Trading starts trading on Kalshi's prediction markets",
+          "url": "https://www.briefs.co/news/hudson-river-trading-starts-trading-on-kalshi-s-prediction-m/",
+          "publisher": "Briefs (citing Bloomberg)",
+          "date": "2026-11-04"
+        },
+        {
+          "title": "Hudson River Trading Joins Wall Street's Prediction Market Shift",
+          "url": "https://www.bloomberg.com/news/articles/2026-11-04/hudson-river-trading-joins-wall-street-s-prediction-market-shift",
+          "publisher": "Bloomberg",
+          "date": "2026-11-04"
+        }
+      ]
+    },
+    {
+      "firm": "Hudson River Trading",
+      "theme": "Expansion",
+      "date": "2026-11-24",
+      "claim": "HRT is taking another 340,000 square feet at 3 World Trade Center in New York, per The Real Deal's report; other coverage puts its total there at about 550,000 square feet. The full article could not be read, so treat details beyond the headline with care.",
+      "confidence": "reported",
+      "sources": [
+        {
+          "title": "Hudson River Trading takes another 340K sf at Silverstein's 3 WTC",
+          "url": "https://therealdeal.com/new-york/2026/11/24/hudson-river-trading-takes-340k-sf-at-silversteins-3-wtc/",
+          "publisher": "The Real Deal",
+          "date": "2026-11-24"
+        }
+      ]
+    },
+    {
+      "firm": "Virtu Financial",
+      "theme": "Revenue",
+      "date": "2026-11-05",
+      "claim": "Virtu reported Q3 2026 total revenues of $1,153.9 million, up 39.9% from $824.8 million a year earlier, and net income of $282.5 million versus $149.1 million. Market Making adjusted net trading income was $578.8 million, up from $344.1 million.",
+      "confidence": "filed",
+      "sources": [
+        {
+          "title": "Virtu Announces Third Quarter 2026 Results",
+          "url": "https://www.stocktitan.net/news/VIRT/virtu-announces-third-quarter-2026-w72i3feqpemr.html",
+          "publisher": "Virtu Financial (GlobeNewswire)",
+          "date": "2026-11-05"
+        }
+      ]
+    },
+    {
+      "firm": "Flow Traders",
+      "theme": "Volatility drives market-making revenue",
+      "date": "2026-10-29",
+      "claim": "Flow Traders' Q3 2026 net trading income fell 43% from Q2 to €84.5 million and net profit fell 84% to €6.4 million. Digital-assets NTI fell 15% to €13.8 million. The firm cited subdued market activity and lower volatility (average VIX 16.0 versus 18.3 in Q2) and multi-year-low crypto exchange volumes.",
+      "confidence": "filed",
+      "sources": [
+        {
+          "title": "Flow Traders 3Q 2026 Trading Update",
+          "url": "https://www.flowtraders.com/news/flow-traders-3q-2026-trading-update/",
+          "publisher": "Flow Traders",
+          "date": "2026-10-29"
+        }
+      ]
+    },
+    {
+      "firm": "Susquehanna (SIG)",
+      "theme": "Prediction markets",
+      "date": "2026-08-21",
+      "claim": "Cantor Fitzgerald launched institutional block trading in Kalshi event contracts as an introducing broker, with Susquehanna Predictions providing pricing and liquidity.",
+      "confidence": "reported",
+      "sources": [
+        {
+          "title": "Cantor Fitzgerald launches institutional block trading in prediction markets",
+          "url": "https://www.thetradenews.com/cantor-fitzgerald-launches-institutional-block-trading-in-prediction-markets/",
+          "publisher": "The TRADE",
+          "date": "2026-08-21"
+        }
+      ]
+    },
+    {
+      "firm": "Jump Trading",
+      "theme": "Prediction markets",
+      "date": "2026-07-16",
+      "claim": "Jump doubled its prediction-markets team to roughly 20 people in 2026, according to its head of prediction markets, and reportedly holds equity stakes in Kalshi and Polymarket received for providing market-making services. This report is dated just before the window.",
+      "confidence": "reported",
+      "sources": [
+        {
+          "title": "Jump Trading Group doubles down on prediction markets as Wall Street takes notice",
+          "url": "https://cryptobriefing.com/jump-trading-prediction-markets-wall-street/",
+          "publisher": "Crypto Briefing",
+          "date": "2026-07-16"
+        }
+      ]
+    },
+    {
+      "firm": "Industry",
+      "theme": "Prediction markets",
+      "claim": "Several large trading firms (Susquehanna, Jump, HRT) moved into event-contract markets during or just before the window, as market makers or traders rather than bettors. This is a pattern drawn from the three findings above, not a stated industry statistic.",
+      "confidence": "inferred",
+      "sources": [
+        {
+          "title": "Cantor Fitzgerald launches institutional block trading in prediction markets",
+          "url": "https://www.thetradenews.com/cantor-fitzgerald-launches-institutional-block-trading-in-prediction-markets/",
+          "publisher": "The TRADE",
+          "date": "2026-08-21"
+        },
+        {
+          "title": "Hudson River Trading starts trading on Kalshi's prediction markets",
+          "url": "https://www.briefs.co/news/hudson-river-trading-starts-trading-on-kalshi-s-prediction-m/",
+          "publisher": "Briefs",
+          "date": "2026-11-04"
+        }
+      ]
+    },
+    {
+      "firm": "Industry",
+      "theme": "Volatility drives market-making revenue",
+      "claim": "Market-making revenue rose and fell with volatility: Flow Traders attributes its Q3 drop to lower volatility, and Citadel Securities' Q3 ($3.4 billion+) was well below the pace of a nine-month total above $15 billion. Virtu still grew strongly year on year, so the slowdown was not uniform. This combines the firm-level findings above.",
+      "confidence": "inferred",
+      "sources": [
+        {
+          "title": "Flow Traders 3Q 2026 Trading Update",
+          "url": "https://www.flowtraders.com/news/flow-traders-3q-2026-trading-update/",
+          "publisher": "Flow Traders",
+          "date": "2026-10-29"
+        },
+        {
+          "title": "Citadel Securities tops 2025 revenue record in 9 months",
+          "url": "https://uk.investing.com/news/stock-market-news/citadel-securities-tops-2025-revenue-record-in-9-months-5002416",
+          "publisher": "Investing.com",
+          "date": "2026-11-24"
+        }
+      ]
+    }
+  ],
+  "lessons": [
+    "Market making (Gym: market-making game): prop desks supply about 60% of India's derivatives turnover by quoting both sides all day; their profit is the spread plus good inventory management, which is exactly what the dice game trains.",
+    "Adverse selection (Gym: market-making game): retail traders lose in aggregate mostly in near-expiry options, the same way your quotes lose to the insider bot. The side with better information and faster prices wins on average.",
+    "Sizing and ruin (Gym: Kelly game): even the most profitable firm reportedly lost about $15 billion in one month from a concentrated position. Size so a bad month cannot end you.",
+    "Overfitting (Gym: overfitting lab): record quarters followed by a cooler Q3 show results depend on market conditions. Judge a strategy across regimes, not on its best stretch."
+  ],
+  "notFound": [
+    "Q3 2026 13F holdings for Jane Street, Citadel, HRT or Tower were not retrieved in this run (filings due mid-November).",
+    "Jane Street's Q2 or Q3 2026 quarterly figures as such; only the year-to-date figure and the July loss were reported.",
+    "A final SAT ruling in the Jane Street–SEBI case after the order was reserved on 21 October 2026.",
+    "In-window news on Tower Research, Optiver, IMC, XTX, DRW financials or their India headcount; the IMC and Optiver India hiring targets found date from mid-2025.",
+    "Firm-by-firm profits in India: SEBI reports categories (prop, FPI), not named firms."
+  ],
+  "caveats": [
+    "Private-firm figures (Jane Street, Citadel Securities, HRT) come from press reports citing people familiar or lender disclosures, not audited public filings.",
+    "SEBI's profit figures are gross trading P&L before transaction costs and ignore open positions at year end.",
+    "Press reports of the SEBI study differ on the trader count (Business Today: 98.1 to 78.6 lakh); this report uses SEBI's own executive summary (106.2 to 87.5 lakh).",
+    "13F filings arrive about 45 days after each quarter and show long US equity and option holdings, which for market makers mostly reflect hedges and inventory, not strategy.",
+    "This is for learning how professional firms operate, not investment advice."
+  ]
+}

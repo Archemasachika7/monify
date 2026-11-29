@@ -1,0 +1,26 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "monify",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "server/index.ts"],
+      "env": { "PORT": "8793" },
+      "port": 8793
+    },
+    {
+      "name": "desk-api",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "server/index.ts"],
+      "env": { "PORT": "8796", "PGLITE_DIR": "./.data/pglite-preview", "MONIFY_HOST": "127.0.0.1" },
+      "port": 8796
+    },
+    {
+      "name": "desk-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--port", "5196", "--strictPort"],
+      "env": { "API_URL": "http://127.0.0.1:8796" },
+      "port": 5196
+    }
+  ]
+}
