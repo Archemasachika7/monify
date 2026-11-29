@@ -1,0 +1,12 @@
+{
+  "name": "monify-desktop-test",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "icons": "tauri icon ../../public/icons/monify-512.png",
+    "build": "tauri build --bundles nsis"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

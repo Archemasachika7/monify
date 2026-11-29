@@ -1,0 +1,98 @@
+name: Build test apps
+
+# Builds private test apps that connect to Monify on the owner's PC.
+# It publishes nothing, deploys nothing, and uses no secrets or signing keys.
+on:
+  push:
+    branches: [feature/price-checks-and-reports]
+    paths:
+      - "apps/desktop/**"
+      - "apps/android/**"
+      - ".github/workflows/test-apps.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc --version
+      - run: npm ci --no-audit --no-fund
+      - run: npm run icons
+      - run: npm run build
+      - name: Collect the apps
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          $installer = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe)
+          if ($installer.Count -ne 1) { throw "Expected one installer, found $($installer.Count)" }
+          Copy-Item $installer[0].FullName out/Monify-test-windows-setup.exe
+          Copy-Item src-tauri/target/release/monify.exe out/Monify-test-windows-portable.exe
+          Copy-Item src-tauri/Cargo.lock out/Cargo.lock
+          Get-ChildItem out/*.exe | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Out-File out/SHA256SUMS.txt -Encoding ascii
+          Get-Content out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Monify-test-windows
+          path: apps/desktop/out
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare-android
+      # A debug build signed with a temporary key made on this runner. It is for the owner's testing only.
+      - name: Build the app
+        working-directory: apps/android/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Collect the app
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/Monify-test-android.apk
+          cd out && sha256sum Monify-test-android.apk | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Monify-test-android
+          path: apps/android/out
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Monify test app</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b1530; color: #fff; font: 16px/1.5 system-ui, sans-serif; }
+      main { max-width: 30rem; padding: 2rem 1.5rem; }
+      h1 { margin: 0 0 1rem; font-size: 1.75rem; }
+      ol { padding-left: 1.25rem; }
+      li { margin-bottom: 0.5rem; }
+      code { overflow-wrap: anywhere; color: #cbd6ed; }
+      a { display: inline-block; margin-top: 0.75rem; padding: 0.75rem 1.25rem; border-radius: 0.5rem; background: #fff; color: #0b1530; font-weight: 600; text-decoration: none; }
+      .note { margin-top: 2rem; color: #cbd6ed; font-size: 0.875rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Can't connect to Monify</h1>
+      <ol>
+        <li>Start Monify on your PC on port 8793.</li>
+        <li>Connect this phone to your PC by USB, with USB debugging turned on.</li>
+        <li>On your PC, run <code>adb reverse tcp:8793 tcp:8793</code></li>
+      </ol>
+      <a href="http://127.0.0.1:8793/app">Try again</a>
+      <p class="note">For testing only. This app connects to Monify on your PC, not to the public site. It uses virtual money.</p>
+    </main>
+  </body>
+</html>

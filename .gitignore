@@ -33,3 +33,10 @@ dist-ssr
 .impeccable
 .claude/settings.local.json
 *.tsbuildinfo
+
+# Files created while building the test apps
+apps/desktop/src-tauri/target
+apps/desktop/src-tauri/gen
+apps/desktop/src-tauri/icons
+apps/*/out
+apps/android/android

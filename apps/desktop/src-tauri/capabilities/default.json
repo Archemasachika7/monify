@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "No system permissions. The start screen only uses the app's own open_monify command.",
+  "windows": ["main"],
+  "permissions": []
+}
