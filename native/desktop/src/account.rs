@@ -1,0 +1,382 @@
+//! Login, demo portfolio and demo orders. All of the money is virtual.
+use crate::api::{Account, Order, Ticket};
+use crate::store::{Load, Store};
+use crate::theme;
+use crate::widgets::{choice, direction, empty, grouped, money, muted, note, num, stats};
+use eframe::egui::{Button, Frame, Grid, Id, Key, Modal, RichText, ScrollArea, TextEdit, Ui};
+use monify_engine::commands::resolve_ticker;
+use std::mem;
+
+const MOST_SHARES: u32 = 1_000_000;
+
+pub struct AccountView {
+    email: String,
+    password: String,
+    pub symbol: String,
+    buy: bool,
+    limit_order: bool,
+    qty: String,
+    limit: String,
+    problem: String,
+    /// An order waiting for the user to confirm it.
+    confirm: Option<Ticket>,
+}
+
+impl Default for AccountView {
+    fn default() -> Self {
+        Self {
+            email: String::new(),
+            password: String::new(),
+            symbol: "RELIANCE.NS".into(),
+            buy: true,
+            limit_order: false,
+            qty: "1".into(),
+            limit: String::new(),
+            problem: String::new(),
+            confirm: None,
+        }
+    }
+}
+
+fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    Frame::new()
+        .fill(theme::PANEL)
+        .stroke((1.0, theme::LINE))
+        .corner_radius(6)
+        .inner_margin(14)
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            add(ui);
+        });
+}
+
+fn field(ui: &mut Ui, name: &str, text: &mut String, password: bool) -> bool {
+    let label = ui.label(muted(name));
+    let edit = TextEdit::singleline(text)
+        .password(password)
+        .desired_width(260.0);
+    let response = ui.add(edit).labelled_by(label.id);
+    response.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter))
+}
+
+impl AccountView {
+    pub fn show(&mut self, ui: &mut Ui, store: &mut Store) {
+        if store.user.is_none() {
+            self.confirm = None;
+            if store.checking_login {
+                return empty(ui, "Checking your saved login…", true);
+            }
+            return self.log_in(ui, store);
+        }
+        ScrollArea::vertical().show(ui, |ui| {
+            let account = match &store.account {
+                Load::Ready(account) => account.clone(),
+                Load::Loading => return empty(ui, "Loading your demo account…", true),
+                Load::Failed(message) => {
+                    empty(ui, &message.clone(), false);
+                    ui.vertical_centered(|ui| {
+                        if ui.button("Try again").clicked() {
+                            store.refresh_account();
+                        }
+                    });
+                    return;
+                }
+            };
+            if let Some(error) = &store.account_error {
+                ui.colored_label(
+                    theme::WARN,
+                    format!("These numbers may be out of date. {error}"),
+                );
+            }
+            funds(ui, &account);
+            card(ui, |ui| self.ticket(ui, store));
+            holdings(ui, &account, self);
+            orders(ui, &account, store);
+            note(
+                ui,
+                "Demo trading uses virtual money. This app cannot place real trades.",
+            );
+        });
+        self.confirm(ui, store);
+    }
+
+    fn log_in(&mut self, ui: &mut Ui, store: &mut Store) {
+        ui.add_space(24.0);
+        card(ui, |ui| {
+            ui.heading("Log in to your demo account");
+            ui.label(muted(
+                "Use your Monify email and password. The Desk works without logging in.",
+            ));
+            ui.add_space(6.0);
+            let mut send = field(ui, "Email", &mut self.email, false);
+            send |= field(ui, "Password", &mut self.password, true);
+            ui.add_space(6.0);
+            let filled = !self.email.trim().is_empty() && !self.password.is_empty();
+            let can_send = filled && !store.busy && store.connected == Some(true);
+            let label = if store.busy {
+                "Please wait…"
+            } else {
+                "Log in"
+            };
+            send |= ui.add_enabled(can_send, Button::new(label)).clicked();
+            if send && can_send {
+                // The password leaves the form as soon as it is sent, and it is never saved.
+                store.log_in(self.email.trim().to_string(), mem::take(&mut self.password));
+            }
+            ui.add_space(6.0);
+            let about = format!(
+                "Connects only to {}. Windows Credential Manager keeps you logged in. To create an account, open that address in your browser.",
+                store.server()
+            );
+            note(ui, &about);
+        });
+    }
+
+    fn ticket(&mut self, ui: &mut Ui, store: &Store) {
+        ui.heading("Demo order");
+        ui.horizontal_wrapped(|ui| {
+            choice(ui, &mut self.buy, &[(true, "Buy"), (false, "Sell")]);
+            ui.separator();
+            choice(
+                ui,
+                &mut self.limit_order,
+                &[(false, "Market"), (true, "Limit")],
+            );
+            let mut short_field = |name: &str, text: &mut String, width: f32| {
+                let label = ui.label(muted(name));
+                ui.add(TextEdit::singleline(text).desired_width(width))
+                    .labelled_by(label.id);
+            };
+            short_field("Ticker", &mut self.symbol, 130.0);
+            short_field("Shares", &mut self.qty, 80.0);
+            if self.limit_order {
+                short_field("Limit price", &mut self.limit, 90.0);
+            }
+            if ui
+                .add_enabled(!store.busy, Button::new("Review order"))
+                .clicked()
+            {
+                match self.read_ticket() {
+                    Ok(ticket) => {
+                        self.problem.clear();
+                        self.confirm = Some(ticket);
+                    }
+                    Err(problem) => self.problem = problem.into(),
+                }
+            }
+        });
+        if !self.problem.is_empty() {
+            ui.colored_label(theme::WARN, &self.problem);
+        }
+    }
+
+    fn read_ticket(&self) -> Result<Ticket, &'static str> {
+        let symbol = resolve_ticker(self.symbol.trim(), None)
+            .ok_or("Enter a ticker, such as RELIANCE.NS or AAPL.")?;
+        let qty = self
+            .qty
+            .trim()
+            .parse()
+            .ok()
+            .filter(|qty| (1..=MOST_SHARES).contains(qty));
+        let qty = qty.ok_or("Enter a whole number of shares, from 1 to 10,00,000.")?;
+        let limit = if self.limit_order {
+            let price = self
+                .limit
+                .trim()
+                .parse()
+                .ok()
+                .filter(|price: &f64| price.is_finite() && *price > 0.0);
+            Some(price.ok_or("Enter a limit price above 0.")?)
+        } else {
+            None
+        };
+        Ok(Ticket {
+            symbol,
+            buy: self.buy,
+            qty,
+            limit,
+        })
+    }
+
+    /// Asks before sending an order. The order shown is the one sent, even if the form changes.
+    fn confirm(&mut self, ui: &mut Ui, store: &mut Store) {
+        let Some(ticket) = self.confirm.clone() else {
+            return;
+        };
+        let mut close = false;
+        let response = Modal::new(Id::unique("confirm-order")).show(ui.ctx(), |ui| {
+            ui.set_width(340.0);
+            ui.heading("Place this demo order?");
+            let side = if ticket.buy { "Buy" } else { "Sell" };
+            let text = format!(
+                "{side} {} {}",
+                grouped(f64::from(ticket.qty), 0),
+                ticket.symbol
+            );
+            ui.label(RichText::new(text).font(theme::bold(16.0)));
+            ui.label(match ticket.limit {
+                Some(price) => format!("Limit price: {}", grouped(price, 2)),
+                None => "Market order: it uses Monify’s price when the order fills.".into(),
+            });
+            note(ui, "This uses virtual money.");
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(!store.busy, Button::new("Place demo order"))
+                    .clicked()
+                {
+                    store.place(ticket.clone());
+                    close = true;
+                }
+                close |= ui.button("Go back").clicked();
+            });
+        });
+        if close || response.should_close() {
+            self.confirm = None;
+        }
+    }
+}
+
+fn funds(ui: &mut Ui, account: &Account) {
+    for fund in &account.portfolio.funds {
+        let cash = |value: f64| money(value, &fund.currency);
+        card(ui, |ui| {
+            ui.heading(format!("{} demo account", fund.currency));
+            stats(
+                ui,
+                &[
+                    (
+                        "Total value",
+                        cash(fund.net_worth),
+                        "Cash plus the current value of holdings",
+                    ),
+                    ("Cash", cash(fund.cash), ""),
+                    (
+                        "Total profit or loss",
+                        cash(fund.total_pnl),
+                        "Since the demo account started or was reset",
+                    ),
+                    ("Change today", cash(fund.day_change), ""),
+                ],
+            );
+        });
+    }
+}
+
+fn titles(ui: &mut Ui, names: &[&str]) {
+    for name in names {
+        ui.label(muted(*name));
+    }
+    ui.end_row();
+}
+
+fn holdings(ui: &mut Ui, account: &Account, view: &mut AccountView) {
+    card(ui, |ui| {
+        ui.heading("Holdings");
+        let list = &account.portfolio.holdings;
+        if list.is_empty() {
+            ui.label(muted("No holdings yet."));
+            return;
+        }
+        ScrollArea::horizontal().id_salt("holdings").show(ui, |ui| {
+            Grid::new("holdings")
+                .striped(true)
+                .min_col_width(90.0)
+                .show(ui, |ui| {
+                    titles(
+                        ui,
+                        &[
+                            "Ticker",
+                            "Shares",
+                            "Average",
+                            "Price",
+                            "Value",
+                            "Profit or loss",
+                        ],
+                    );
+                    for item in list {
+                        let cash = |value: f64| money(value, &item.currency);
+                        if ui
+                            .button(&item.symbol)
+                            .on_hover_text("Use in a demo order")
+                            .clicked()
+                        {
+                            view.symbol = item.symbol.clone();
+                        }
+                        ui.label(grouped(item.qty, 0));
+                        ui.label(cash(item.avg_price));
+                        ui.label(cash(item.ltp));
+                        ui.label(cash(item.current));
+                        let pnl = format!("{} ({}%)", cash(item.pnl), num(item.pnl_pct, 2));
+                        ui.colored_label(direction(item.pnl), pnl);
+                        ui.end_row();
+                    }
+                });
+        });
+    });
+}
+
+fn price_text(order: &Order) -> String {
+    match (order.fill_price, order.limit_price) {
+        (Some(price), _) => money(price, &order.currency),
+        (None, Some(limit)) => format!("{} limit", money(limit, &order.currency)),
+        (None, None) => "—".into(),
+    }
+}
+
+fn orders(ui: &mut Ui, account: &Account, store: &mut Store) {
+    card(ui, |ui| {
+        ui.heading("Orders");
+        if account.orders.is_empty() {
+            ui.label(muted("No orders yet."));
+            return;
+        }
+        ScrollArea::horizontal().id_salt("orders").show(ui, |ui| {
+            Grid::new("orders")
+                .striped(true)
+                .min_col_width(80.0)
+                .show(ui, |ui| {
+                    titles(
+                        ui,
+                        &[
+                            "Placed (UTC)",
+                            "Ticker",
+                            "Side",
+                            "Type",
+                            "Shares",
+                            "Price",
+                            "Status",
+                            "",
+                        ],
+                    );
+                    for order in account.orders.iter().take(50) {
+                        let placed: String = order.created_at.chars().take(16).collect();
+                        ui.label(placed.replace('T', " "));
+                        ui.label(&order.symbol);
+                        ui.label(&order.side);
+                        ui.label(&order.kind);
+                        ui.label(grouped(order.qty, 0));
+                        ui.label(price_text(order));
+                        let status = ui.label(&order.status);
+                        if let Some(text) = &order.note {
+                            status.on_hover_text(text);
+                        }
+                        if order.status == "OPEN" {
+                            if ui
+                                .add_enabled(!store.busy, Button::new("Cancel order"))
+                                .clicked()
+                            {
+                                store.cancel(order.id);
+                            }
+                        } else {
+                            ui.label("");
+                        }
+                        ui.end_row();
+                    }
+                });
+        });
+        if account.orders.len() > 50 {
+            note(ui, "Showing the latest 50 orders.");
+        }
+    });
+}

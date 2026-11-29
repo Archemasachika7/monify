@@ -46,6 +46,7 @@ export interface NseSecurity {
 
 export type TokenScope = 'read' | 'watchlist' | 'paper'
 export type McpMode = 'off' | 'read' | 'paper'
+export interface Setup { mcp: McpMode; downloads: Partial<Record<'windows' | 'android' | 'mac', { url: string; bytes: number }>> }
 export interface ApiToken { id: number; name: string; hint: string; scopes: TokenScope[]; created_at: string; expires_at: string; last_used_at: string | null }
 
 export class ApiError extends Error {
@@ -76,7 +77,7 @@ export const api = {
   search: (q: string) => req<{ results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}`),
   nseOverview: () => req<NseOverview>('/nse/overview'),
   nseSecurity: (symbol: string) => req<NseSecurity>(`/nse/security?symbol=${encodeURIComponent(symbol)}`),
-  setup: () => req<{ mcp: McpMode }>('/setup'),
+  setup: () => req<Setup>('/setup'),
   tokens: () => req<{ mcp: McpMode; tokens: ApiToken[] }>('/tokens'),
   createToken: (b: { name: string; days: number; scopes: TokenScope[] }) => req<{ token: string; item: ApiToken }>('/tokens', { method: 'POST', json: b }),
   revokeToken: (id: number) => req(`/tokens/${id}`, { method: 'DELETE' }),

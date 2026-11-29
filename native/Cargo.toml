@@ -1,0 +1,13 @@
+[workspace]
+members = ["desktop", "engine"]
+resolver = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+
+# Builds much faster, for testing. Use --release for the app you keep.
+[profile.quick]
+inherits = "release"
+codegen-units = 16
+lto = false

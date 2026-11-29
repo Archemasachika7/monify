@@ -58,6 +58,9 @@ These features work locally and are not deployed. They do not settle the legal q
 - [x] Landing page steps for installing the web app and connecting AI apps. Installer buttons appear only when the files exist.
 - [x] Code and a private GitHub build for Windows and Android test apps. They open Monify on the owner's PC and must not be published. See [apps/README.md](apps/README.md).
 - [x] Test both Windows versions. See [apps/README.md](apps/README.md).
+- [x] A shared Rust engine and a native Windows test app without a web view. See [native/README.md](native/README.md).
+- [ ] Add the missing tools to the native app. Then add HTTPS and a login that can be revoked for each device, so it can use servers on other computers.
+- [ ] Put the native app on the landing page. It still offers the web-view installer.
 - [ ] Test Android on a phone.
 - [ ] Rename the Orders page's "Executed" tab. It also shows cancelled and rejected orders.
 - [ ] Make the server accept connections only from this PC by default, and turn on network access only for deployment. The `monify` preview already does this with `MONIFY_HOST`.
@@ -169,9 +172,9 @@ monify
 
 The last command opens the full-screen Desk in the terminal.
 
-- [ ] Install Rust. It was not installed on this PC when this plan was saved. Tauri on Windows also needs Microsoft's C++ Build Tools, which have not been checked.
-- [ ] Move the quant code in `src/lib/quant.ts` and its helpers to a shared Rust core. Keep the server in TypeScript for now.
-- [ ] Run the same test data through both versions, and switch only when they match.
+- [x] Install Rust. It uses the MSYS2 compiler already on this PC, so the native app does not need Microsoft's C++ Build Tools.
+- [x] Build a shared Rust engine from the quant code in `src/lib/quant.ts` and its helpers. The website and server still use TypeScript.
+- [x] Run the same test data through both versions. They match within the limits in [native/README.md](native/README.md).
 - [ ] Add device login with access the user can revoke, because the app currently uses browser cookies. Make the server address configurable, because `src/lib/api.ts` uses `/api` on the same site.
 - [ ] Build the terminal Desk with `ratatui`.
 
@@ -179,8 +182,13 @@ If `monify` is installed on a computer, it also works when the user connects to 
 
 ### Steps 5 and 6: Windows and mobile
 
-- [ ] Use Tauri 2 with the current React screens and the shared Rust core.
-- [ ] Measure startup, memory and large scans before moving more code to Rust. Rust will not make NSE's data faster, and Tauri still shows the app in a web view. Desk screen updates took 19–48 ms in foreground tests, not counting data loading.
+- [x] Choose the fastest suitable tools for each platform, as the owner asked. This replaces the Tauri plan. All native apps share the Rust engine:
+  - Windows: Rust, with no web view
+  - Android: Kotlin and Jetpack Compose
+  - iPhone and Mac: Swift and SwiftUI
+  - Web: React. Use WebAssembly for heavy calculations only if tests show it is faster.
+- [x] Measure calculation speed, startup and memory. See [native/README.md](native/README.md). Rust does not make price downloads faster. Loading data while the window opens was the biggest startup improvement.
+- [ ] Sign the Windows app, and add an installer and signed updates.
 - [ ] Android: Java and `adb` are installed, but more Android tools may be needed.
 - [ ] iPhone: building and signing needs a Mac (owned or cloud), plus an Apple developer account for the App Store.
 
@@ -199,9 +207,9 @@ If `monify` is installed on a computer, it also works when the user connects to 
 - [ ] **Owner decision, needed before step 1**
 - [ ] Step 1
 - [ ] Step 2
-- [ ] Step 3
+- [ ] Step 3: the engine is built. Device login and the Rust `monify` commands are not
 - [ ] Step 4
-- [ ] Step 5
+- [ ] Step 5: a test app is built and measured. Signing, an installer and updates are not done
 - [ ] Step 6
 - [ ] Step 7
 

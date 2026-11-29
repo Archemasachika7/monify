@@ -1,0 +1,91 @@
+# Monify native apps
+
+- `engine`: Monify's calculations, Desk commands and trading-day rules in Rust. It uses no outside libraries, so every native app can share it.
+- `desktop`: the Windows app. Its screens are drawn in Rust with `egui` and the graphics card, with no web view.
+
+The Windows app is **for the owner's own testing only**. It is not signed. Do not share or publish it until the legal questions in [FEATURE_PLAN.md](../FEATURE_PLAN.md) are answered.
+
+## Run it
+
+1. Start Monify on your PC. Follow "Start Monify on your PC" in [apps/README.md](../apps/README.md).
+2. Open `native/target/release/monify.exe`. If it is missing, build it first.
+
+The Desk works without logging in. Log in on the Account page to see your portfolio, watchlist and demo orders. Press F1 for the commands and keys.
+
+## What it has
+
+- **Desk:** GP, VOL, DIST, MC, PAIR, CORR and OV, in 1, 2 or 4 panes. The layout is saved in `%APPDATA%\Monify\native-desk.json`.
+- **Account:** portfolio, watchlist and demo orders. You must confirm each order before it is sent.
+- **Not included yet:** Screener, Compare, Portfolio risk, Strategy lab, Notes, Event study, scripts, sign-up, AI connections and watchlist changes. Use these in the browser. MON, MAP and DES need NSE data, which is off.
+
+## Safety
+
+- It connects only to `127.0.0.1`, ignores proxies and does not follow redirects. `MONIFY_SERVER` can change the port, but not the address.
+- It checks that Monify is answering before it logs in, checks a saved login or loads prices. This catches other programs using the port by mistake. It cannot catch a program that deliberately copies Monify's reply.
+- It never saves your password. Windows Credential Manager keeps the login session. Logging out ends the session on the server and removes it from Windows. If the server session cannot be ended, the app tells you.
+- It never sends an order again automatically, because that could place it twice. It cannot place real trades.
+- The connection is not encrypted. Before it can use a server on another computer, it needs HTTPS and a login that can be revoked for each device.
+
+## Build and test
+
+This needs Rust 1.92 or newer (tested with 1.100.1, GNU version) and MSYS2's UCRT64 GCC. Rust is installed without changing PATH, so set these first in PowerShell. They last until you close the window:
+
+```powershell
+$env:PATH = "C:\msys64\ucrt64\bin;$env:USERPROFILE\.cargo\bin;$env:PATH"
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = 'C:\msys64\ucrt64\bin\gcc.exe'
+cd native
+```
+
+Then run the command you need:
+
+| Command | What it does |
+|---|---|
+| `cargo build --locked --profile quick -p monify-desktop` | Makes a test build in `target/quick`. This takes less than a minute after the first build |
+| `cargo build --locked --release -p monify-desktop` | Makes the fully optimised app in `target/release`. The last builds took 3 to 6 minutes |
+| `cargo test --locked --profile quick` | Runs the Rust tests |
+| `cargo clippy --locked --profile quick --all-targets -- -D warnings` | Checks the Rust code |
+
+Close the app before you build it again. `Cargo.lock` sets the exact library versions, and `--locked` stops Cargo from changing them. If the libraries are not already on the PC, Cargo downloads them.
+
+After changing `src/lib/quant.ts`, the Desk commands in `src/lib/desk.ts`, or the helpers in `src/lib/terminalMath.ts` that the tests use, run this in the main project folder:
+
+```powershell
+npx tsx tests/engine/write.ts
+```
+
+It saves the new TypeScript results. Update the Rust engine until `cargo test` passes. `npm test` fails if the saved results are out of date.
+
+## Results (29 November 2026)
+
+These tests used one Windows 11 laptop with 12 processor threads, and Intel and NVIDIA graphics. Other PCs will differ.
+
+**Same answers:** Rust matches TypeScript for 12,777 values and 54 commands and pair choices. The numbers are allowed to differ by up to 1 part in a billion, plus 0.00000000001. The largest scaled difference was about 7 parts in 100 trillion. When one expected value was changed on purpose, the test failed.
+
+**Calculations:** both versions used the same made-up prices. Each time is the middle of 15 runs.
+
+| Calculation | TypeScript | Rust | Rust is faster by about |
+|---|---|---|---|
+| Volatility cone | 14.97 ms | 0.50 ms | 30 times |
+| VaR backtest | 9.42 ms | 0.025 ms | 377 times |
+| 4,000 scenarios, 126 days | 91.1 ms | 7.4 ms | 12 times |
+| 100,000 scenarios, 126 days | 2,576 ms | 92 ms | 28 times |
+| Pair test | 1.04 ms | 0.12 ms | 9 times |
+| Correlation, 12 stocks | 4.79 ms | 0.70 ms | 7 times |
+
+Some of this speed comes from better methods, not just Rust. For example, the VaR test keeps its data sorted, and scenarios use every processor thread. On one thread, 100,000 scenarios took 202 ms. To compare them again, run `npx tsx tests/engine/bench.ts` in the main folder and `cargo run --locked --release --example bench` in `native`.
+
+**Startup:** the app loads data while the window opens, because starting the graphics takes longer than loading prices. Prices were already saved by the server, and each time is the middle of 5 runs. A slow or first-time price download will take longer.
+
+| App | What appears | Time |
+|---|---|---|
+| Native, before loading data early | Desk with prices | 1,947 ms |
+| **Native now** | **Desk with prices** | **631 ms** |
+| Web-view test app | Login page only | 892 ms |
+
+The two apps show different pages and were timed in different ways, so this is only a rough comparison. The native time comes from checking pictures of its window. The web-view time comes from its browser.
+
+**Memory:** the native app used 164 MB in one process with the full Desk open. The web-view app used 331 MB across seven processes for its login page. Native memory was measured before the startup change.
+
+**App checks:** all 34 passed on the final build. They cover the main panels, commands, login and logout, demo orders, staying logged in after reopening, and connection problems. One starts another program on the port first and confirms that it receives only health checks. The account checks used a separate test server and a throwaway account. The checks did not cover a filled order, every chart control, other screen sizes, a full screen-reader test or other PCs.
+
+An earlier login test stopped because its window closed. Windows recorded no crash, and the same test passed when it was run again. The cause is not known.

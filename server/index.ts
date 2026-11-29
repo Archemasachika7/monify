@@ -6,6 +6,7 @@ import { compress } from 'hono/compress'
 import { readFile } from 'node:fs/promises'
 import { db, dbKind, initDb } from './db'
 import { currentUser, endSession, hashPassword, startSession, validEmail, verifyPassword, type User } from './auth'
+import { listDownloads, readDownload } from './downloads'
 import { handleMcp } from './mcp'
 import { createToken, listTokens, mcpMode, revokeToken, TokenError } from './tokens'
 import { nseEnabled, nseOverview, nseSecurity, nseSymbol } from './nseMcp'
@@ -33,7 +34,8 @@ function throttled(c: Context, max = 10, windowMs = 60_000) {
 }
 
 // Which AI features this server allows. Holds no secrets, so the public setup guide can use it.
-app.get('/api/setup', (c) => c.json({ mcp: mcpMode() }))
+app.get('/api/setup', async (c) => c.json({ mcp: mcpMode(), downloads: await listDownloads() }))
+app.get('/downloads/:file', async (c) => await readDownload(c.req.param('file')) ?? c.text('This download is not available.', 404))
 // Uses API tokens only, never the login cookie.
 app.all('/mcp', handleMcp)
 

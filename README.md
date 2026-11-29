@@ -75,6 +75,10 @@ claude --plugin-dir ./plugins/monify
 
 People can install the web app from their browser on Windows, Android, Mac, iPhone and iPad. The landing page shows an installer button only if the latest GitHub release has that file: `Monify-windows-setup.exe`, `Monify-android.apk` or `Monify-mac.dmg`. Public installers have not been built. The private [test apps](apps/README.md) open Monify running on your PC, so do not publish them. After publishing a public release, build the site with `VITE_RELEASE_REPO=owner/name`. iPhone and iPad apps need TestFlight or the App Store instead.
 
+## Run the native Windows app
+
+The private Windows test app is written in Rust and does not use a web view. It connects only to Monify on your PC. See [native/README.md](native/README.md) for how to run and build it, the measured results and what is missing.
+
 ## Run the tests
 
 ```text
@@ -86,3 +90,11 @@ A local PGlite database can be open in only one server at a time. Set `PGLITE_DI
 ## What is next
 
 See the [feature plan](FEATURE_PLAN.md).
+
+## Landing page downloads
+
+The landing page shows an app download button only when its file exists. It uses the public GitHub release first, if `VITE_RELEASE_REPO` is set. Otherwise, it uses files from `.data/downloads`, or the folder set in `MONIFY_DOWNLOADS`: `Monify-windows-setup.exe`, `Monify-android.apk` and `Monify-mac.dmg`. Git and Docker builds leave out `.data`, so test apps are not published by accident. The current test apps connect only to Monify on your PC. Do not copy them to a public server.
+
+The Claude plugin download is `public/cli/monify-claude-plugin.zip`. After changing `plugins/monify`, go to the `plugins` folder and rebuild it with `tar.exe -a -c -f ../public/cli/monify-claude-plugin.zip monify` in Windows PowerShell.
+
+The `monify` preview allows MCP demo trading, but accepts connections only from this PC. MCP stays off everywhere else unless you turn it on.

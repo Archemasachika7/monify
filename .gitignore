@@ -40,3 +40,6 @@ apps/desktop/src-tauri/gen
 apps/desktop/src-tauri/icons
 apps/*/out
 apps/android/android
+
+# Rust build output
+native/target

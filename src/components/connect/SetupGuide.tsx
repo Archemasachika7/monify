@@ -26,10 +26,10 @@ function Code({ code, label }: { code: string; label: string }) {
 }
 
 /** Setup steps for each AI app and the terminal. None of them contains a real token. */
-export function SetupGuide({ origin }: { origin: string }) {
+export function SetupGuide({ origin, initial = 'claude' }: { origin: string; initial?: string }) {
   const id = useId()
   const list = guides(origin)
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState(() => Math.max(0, list.findIndex((item) => item.id === initial)))
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const guide = list[active]
 

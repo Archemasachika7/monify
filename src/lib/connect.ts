@@ -5,7 +5,7 @@ export interface Guide { id: string; label: string; steps: GuideStep[] }
 
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 
-const token: GuideStep = { text: 'In Monify, open the account menu and choose Connect AI. Create a token and copy it. It is shown only once.' }
+const token: GuideStep = { text: 'Log in to Monify, then open the account menu and choose Connect AI. Create a token and copy it. It is shown only once.' }
 const setToken: GuideStep[] = [
   {
     text: 'Paste the token when asked. It lasts until you close this terminal. On Mac, Linux or SSH:',
@@ -31,6 +31,16 @@ export function guides(origin: string): Guide[] {
           code: json({ mcpServers: { monify: { type: 'http', url, headers: { Authorization: 'Bearer ${MONIFY_TOKEN}' } } } }),
         },
         { text: 'Start claude in the same terminal and approve the Monify server. Type /mcp to check that it is connected.' },
+      ],
+    },
+    {
+      id: 'plugin', label: 'Claude plugin', steps: [
+        token,
+        { text: 'Download the plugin .zip from this site and unzip it. You should get a folder named monify. Open a terminal in the folder that contains it.' },
+        { text: 'Set the Monify address. On Mac, Linux or SSH:', label: 'Mac, Linux or SSH (bash or zsh)', code: `export MONIFY_URL=${origin}` },
+        { text: 'On Windows, use PowerShell instead:', label: 'Windows PowerShell', code: `$env:MONIFY_URL = '${origin}'` },
+        ...setToken,
+        { text: 'Start Claude Code with the plugin. Type /mcp to check that Monify is connected.', label: 'Terminal', code: 'claude --plugin-dir ./monify' },
       ],
     },
     {
