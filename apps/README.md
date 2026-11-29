@@ -35,7 +35,7 @@ The apps are not signed, so Windows may show a warning. Only run files you downl
 
 The window cannot open other websites, so outside links will not work. Close the app normally. In one test, the login was lost when the app was force-closed right after sign-up.
 
-After uninstalling, a harmless registry entry with the old install folder can remain at `HKCUSoftwareMonify`.
+After uninstalling, a harmless registry entry with the old install folder can remain at `HKCU\Software\Monify`.
 
 ## Android
 

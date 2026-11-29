@@ -214,11 +214,17 @@ app.onError((e, c) => { console.error(e); return c.json({ error: 'Something went
 
 // ── built SPA ──
 app.use('/assets/*', serveStatic({ root: './dist', onFound: (_p, c) => { c.header('Cache-Control', 'public, max-age=31536000, immutable') } }))
-app.use('*', serveStatic({ root: './dist' }))
+// These names stay the same after an update, so browsers must check for a newer copy before using a saved one.
+// An old page can point to /assets files that no longer exist.
+app.use('*', serveStatic({
+  root: './dist',
+  onFound: (path, c) => { if (/\.(?:html|mjs|webmanifest)$/.test(path)) c.header('Cache-Control', 'no-cache') },
+}))
 let indexHtml = ''
 app.get('*', async (c) => {
   if (c.req.path.startsWith('/api/')) return bad(c, 'Not found', 404)
   indexHtml ||= await readFile('./dist/index.html', 'utf8').catch(() => '<p>Run npm run build first.</p>')
+  c.header('Cache-Control', 'no-cache')
   return c.html(indexHtml)
 })
 
