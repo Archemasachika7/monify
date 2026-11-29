@@ -56,7 +56,8 @@ These features work locally and are not deployed. They do not settle the legal q
 - [x] `monify.mjs`, a small command for the terminal and SSH. It uses Node.js, not the Rust version planned in step 3.
 - [x] A Claude Code plugin in `plugins/monify`. It passes validation, but has not been tested in a live chat or published.
 - [x] Landing page steps for installing the web app and connecting AI apps. Installer buttons appear only when the files exist.
-- [ ] Build and sign the `.exe`, `.apk` and `.dmg` files. This needs a GitHub repository, signing keys and the build tools, and a Mac for `.dmg` and iPhone apps. Unlike OpenNote, Monify needs its server for login and prices, so packaging only the web files would not work.
+- [x] Code and a private GitHub build for Windows and Android test apps. They open Monify on the owner's PC and must not be published. See [apps/README.md](apps/README.md).
+- [ ] Build and sign public `.exe`, `.apk` and `.dmg` files. First, answer the legal questions and choose a server. This also needs signing keys, and a Mac for `.dmg` and iPhone apps. Unlike OpenNote, Monify needs its server for login and prices, so packaging only the web files would not work.
 - [ ] Add OAuth sign-in for web chat apps that do not accept bearer tokens.
 
 **Keep it safe:** MCP must not offer tools that save strategy scripts. Monify runs scripts on its own site, so a script saved with a stolen token could use the owner's login. Keep `MONIFY_MCP=off` on public servers until the legal questions are answered. Real-money trading is not planned. Users place real trades themselves with their broker.
@@ -79,7 +80,7 @@ Steps 1 and 2 come first because every version of the app can use the same repor
 ### Step 0: safety and data checks
 
 - [x] Confirm nobody else is editing.
-- [x] Set up local Git, and check the first commit for private files and keys. Nothing has been uploaded. The restore point is commit `88c4d2a` on `main`.
+- [x] Set up local Git, and check the first commit for private files and keys. The code was later uploaded to the private repository `Archemasachika7/monify`. Do not deploy `main`, because it still turns NSE on by default. The restore point is commit `88c4d2a` on `main`.
 - [x] Compare prices once with NSE: two years of open, high, low and close for 10 stocks and 2 ETFs, with the comparison adjusted for bonuses. The comparison file was then deleted.
 - [x] Remove placeholder days from daily Yahoo prices.
 - [x] Turn NSE off by default, and check the Desk with it off.

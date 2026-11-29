@@ -73,7 +73,7 @@ claude --plugin-dir ./plugins/monify
 
 ## Add app downloads
 
-People can install the web app from their browser on Windows, Android, Mac, iPhone and iPad. The landing page shows an installer button only if the latest GitHub release has that file: `Monify-windows-setup.exe`, `Monify-android.apk` or `Monify-mac.dmg`. These installers have not been built yet. After publishing a public release, build the site with `VITE_RELEASE_REPO=owner/name`. iPhone and iPad apps need TestFlight or the App Store instead.
+People can install the web app from their browser on Windows, Android, Mac, iPhone and iPad. The landing page shows an installer button only if the latest GitHub release has that file: `Monify-windows-setup.exe`, `Monify-android.apk` or `Monify-mac.dmg`. Public installers have not been built. The private [test apps](apps/README.md) open Monify running on your PC, so do not publish them. After publishing a public release, build the site with `VITE_RELEASE_REPO=owner/name`. iPhone and iPad apps need TestFlight or the App Store instead.
 
 ## Run the tests
 
