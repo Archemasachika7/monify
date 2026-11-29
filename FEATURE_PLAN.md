@@ -57,6 +57,10 @@ These features work locally and are not deployed. They do not settle the legal q
 - [x] A Claude Code plugin in `plugins/monify`. It passes validation, but has not been tested in a live chat or published.
 - [x] Landing page steps for installing the web app and connecting AI apps. Installer buttons appear only when the files exist.
 - [x] Code and a private GitHub build for Windows and Android test apps. They open Monify on the owner's PC and must not be published. See [apps/README.md](apps/README.md).
+- [x] Test both Windows versions. See [apps/README.md](apps/README.md).
+- [ ] Test Android on a phone.
+- [ ] Rename the Orders page's "Executed" tab. It also shows cancelled and rejected orders.
+- [ ] Make the server accept connections only from this PC by default, and turn on network access only for deployment. The `monify` preview already does this with `MONIFY_HOST`.
 - [ ] Build and sign public `.exe`, `.apk` and `.dmg` files. First, answer the legal questions and choose a server. This also needs signing keys, and a Mac for `.dmg` and iPhone apps. Unlike OpenNote, Monify needs its server for login and prices, so packaging only the web files would not work.
 - [ ] Add OAuth sign-in for web chat apps that do not accept bearer tokens.
 
