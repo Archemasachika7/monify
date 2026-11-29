@@ -91,6 +91,21 @@ async function migrate() {
       symbol TEXT NOT NULL DEFAULT 'RELIANCE.NS',
       code TEXT NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    // A client-supplied ID lets an AI retry an order without placing it twice.
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS client_id TEXT`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS orders_user_client ON orders (user_id, client_id)`,
+    // Only the hash of each API token is stored. See tokens.ts.
+    `CREATE TABLE IF NOT EXISTS api_tokens (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      token_hash TEXT UNIQUE NOT NULL,
+      hint TEXT NOT NULL,
+      scopes TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      expires_at TIMESTAMPTZ NOT NULL,
+      last_used_at TIMESTAMPTZ)`,
+    `CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens (user_id)`,
   ]
   for (const s of stmts) await q(s)
 }

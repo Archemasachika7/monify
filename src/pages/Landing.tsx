@@ -2,6 +2,7 @@ import { ArrowRight, ChevronDown } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { FeatureStage } from '../components/landing/FeatureStage'
+import { GetMonify } from '../components/landing/GetMonify'
 import { HeroStage } from '../components/landing/HeroStage'
 import { JourneyStage } from '../components/landing/JourneyStage'
 import { useLenis } from '../components/landing/useLenis'
@@ -80,6 +81,8 @@ export function Landing() {
             <Link to="/app/gym" className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-accent hover:underline">Open Quant Gym <ArrowRight size={16} aria-hidden /></Link>
           </article>
         </div>
+
+        <GetMonify signedIn={!!user} />
 
         <section className="grid gap-6 py-14 sm:py-20 md:grid-cols-[0.9fr_1.1fr] md:gap-12">
           <h2 className="font-display text-3xl font-semibold sm:text-4xl">Common questions</h2>

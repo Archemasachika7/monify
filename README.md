@@ -49,6 +49,32 @@ The charts and quant models use the app's price history. Daily Yahoo bars that o
 
 [NSE terms of use](https://www.nseindia.com/static/nse-terms-of-use)
 
+## Connect an AI app or terminal
+
+Monify has an MCP server at `/mcp`. Any app that supports MCP over Streamable HTTP and bearer tokens can use it. Apps that only support OAuth sign-in cannot connect yet.
+
+**It is off by default.** Choose a setting with `MONIFY_MCP`:
+
+| Setting | What it allows |
+|---|---|
+| `off` | Nothing |
+| `read` | Research, demo portfolio and orders, and the watchlist. Viewing the portfolio or orders can also fill open demo orders |
+| `paper` | Everything in `read`, plus placing and canceling demo orders with virtual money |
+
+MCP shares price data with outside apps, and `paper` adds more ways to paper trade. Read "Decision needed" in the [feature plan](FEATURE_PLAN.md) before turning it on for a public server. No tool can place real trades, move real money, run code or manage tokens.
+
+Create a token under **Account menu > Connect AI**. Each token is shown once, stored as a hash, limited to the permissions you choose, and expires. The same page has setup steps for Claude Code, Codex, Gemini CLI, Cursor, VS Code, the terminal and SSH.
+
+To use the Claude Code plugin from this folder, set `MONIFY_URL` and `MONIFY_TOKEN`, then run:
+
+```text
+claude --plugin-dir ./plugins/monify
+```
+
+## Add app downloads
+
+People can install the web app from their browser on Windows, Android, Mac, iPhone and iPad. The landing page shows an installer button only if the latest GitHub release has that file: `Monify-windows-setup.exe`, `Monify-android.apk` or `Monify-mac.dmg`. These installers have not been built yet. After publishing a public release, build the site with `VITE_RELEASE_REPO=owner/name`. iPhone and iPad apps need TestFlight or the App Store instead.
+
 ## Run the tests
 
 ```text

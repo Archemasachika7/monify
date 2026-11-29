@@ -1,0 +1,6 @@
+{
+  "name": "monify",
+  "version": "1.0.0",
+  "description": "Research stocks and use a Monify demo account. Uses virtual money only and cannot place real trades.",
+  "author": { "name": "Monify" }
+}

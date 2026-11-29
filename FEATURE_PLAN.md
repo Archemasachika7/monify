@@ -1,7 +1,7 @@
 # Monify feature plan
 
 **Status:** paused for an owner decision. Updated 29 November 2026.
-**Start here:** "Decision needed". Do not start steps 1 to 7 until a product direction is chosen.
+**Start here:** "Decision needed". Do not start steps 1 to 7 until a product direction is chosen, except for the work listed under "Built at the owner's request".
 
 This plan covers AI reports, a terminal app, SSH access, and Windows and mobile apps. Claude and ChatGPT both work in this folder, so read this file before starting a step and update the checklist when you finish one.
 
@@ -45,6 +45,21 @@ Choose a direction, with legal advice:
 - [ ] Rewrite steps 1 to 7 for that direction.
 
 Using NSE's MCP servers directly in Claude to ask informational questions is separate from using their data in Monify. NSE's terms still apply.
+
+## Built at the owner's request
+
+These features work locally and are not deployed. They do not settle the legal questions above.
+
+- [x] MCP server with up to 12 tools. It is off by default (`MONIFY_MCP`) and has no real-money tools.
+- [x] API tokens that are stored as hashes, expire, have limited permissions and can be revoked.
+- [x] A request ID on demo orders, so retries do not place the same order twice.
+- [x] `monify.mjs`, a small command for the terminal and SSH. It uses Node.js, not the Rust version planned in step 3.
+- [x] A Claude Code plugin in `plugins/monify`. It passes validation, but has not been tested in a live chat or published.
+- [x] Landing page steps for installing the web app and connecting AI apps. Installer buttons appear only when the files exist.
+- [ ] Build and sign the `.exe`, `.apk` and `.dmg` files. This needs a GitHub repository, signing keys and the build tools, and a Mac for `.dmg` and iPhone apps. Unlike OpenNote, Monify needs its server for login and prices, so packaging only the web files would not work.
+- [ ] Add OAuth sign-in for web chat apps that do not accept bearer tokens.
+
+**Keep it safe:** MCP must not offer tools that save strategy scripts. Monify runs scripts on its own site, so a script saved with a stolen token could use the owner's login. Keep `MONIFY_MCP=off` on public servers until the legal questions are answered. Real-money trading is not planned. Users place real trades themselves with their broker.
 
 ## Build order
 
@@ -172,7 +187,8 @@ If `monify` is installed on a computer, it also works when the user connects to 
 
 ## Progress
 
-- [x] Desk, with 10 panels. Three need NSE data, which is off. All 30 tests pass
+- [x] Desk, with 10 panels. Three need NSE data, which is off
+- [x] MCP server, API tokens, terminal command, plugin and landing page setup steps. All 46 tests pass
 - [x] `nse-bhavcopy` and `nse-cm-market` MCP servers installed for Claude Code
 - [x] Step 0 safe fixes. The two unticked items above need permission
 - [ ] **Owner decision, needed before step 1**

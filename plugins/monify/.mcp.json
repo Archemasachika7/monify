@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "monify": {
+      "type": "http",
+      "url": "${MONIFY_URL}/mcp",
+      "headers": { "Authorization": "Bearer ${MONIFY_TOKEN}" }
+    }
+  }
+}

@@ -3,7 +3,7 @@
   "name": "Monify",
   "short_name": "Monify",
   "description": "Paper trading and quantitative practice",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0b1530",

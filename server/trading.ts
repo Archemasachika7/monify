@@ -58,7 +58,7 @@ export async function resetDemo(userId: number) {
 
 interface OrderRow { id: number; symbol: string; name: string; currency: string; side: string; type: string; qty: number; limit_price: number | null; status: string; source: string }
 
-export interface PlaceInput { symbol: string; side: 'BUY' | 'SELL'; type: 'MARKET' | 'LIMIT'; qty: number; limitPrice?: number | null; source?: string }
+export interface PlaceInput { symbol: string; side: 'BUY' | 'SELL'; type: 'MARKET' | 'LIMIT'; qty: number; limitPrice?: number | null; source?: string; clientId?: string }
 
 export async function placeOrder(userId: number, inp: PlaceInput) {
   const side = inp.side === 'SELL' ? 'SELL' : 'BUY'
@@ -73,6 +73,15 @@ export async function placeOrder(userId: number, inp: PlaceInput) {
   if (qt.currency !== 'INR' && qt.currency !== 'USD') throw new TradeError('Only Indian (NSE/BSE) and US stocks are supported for now.')
 
   return withUser(userId, async () => {
+    if (inp.clientId) {
+      const [earlier] = await db<OrderRow>('SELECT * FROM orders WHERE user_id=$1 AND client_id=$2', [userId, inp.clientId])
+      if (earlier) {
+        const same = earlier.symbol === qt.symbol && earlier.side === side && earlier.type === type && earlier.qty === qty
+          && (earlier.limit_price ?? null) === limit
+        if (!same) throw new TradeError('This requestId was already used for a different order. Use a new one.')
+        return earlier
+      }
+    }
     const ref = limit ?? qt.price
     if (side === 'BUY') {
       const [acct] = await db<{ cash: number }>('SELECT cash FROM accounts WHERE user_id=$1 AND currency=$2', [userId, qt.currency])
@@ -86,10 +95,10 @@ export async function placeOrder(userId: number, inp: PlaceInput) {
       if (!h || h.qty - Number(pending) < qty) throw new TradeError('You can only sell shares you hold (no short selling in the demo).')
     }
     const [o] = await db<OrderRow>(
-      `INSERT INTO orders (user_id, symbol, name, currency, side, type, qty, limit_price, status, source, note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'OPEN',$9,$10) RETURNING *`,
-      [userId, qt.symbol, qt.name, qt.currency, side, type, qty, limit, inp.source === 'script' ? 'script' : 'manual',
-        qt.marketOpen ? null : 'Market closed: queued as an after-market order (AMO).'])
+      `INSERT INTO orders (user_id, symbol, name, currency, side, type, qty, limit_price, status, source, note, client_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'OPEN',$9,$10,$11) RETURNING *`,
+      [userId, qt.symbol, qt.name, qt.currency, side, type, qty, limit, inp.source === 'script' || inp.source === 'mcp' ? inp.source : 'manual',
+        qt.marketOpen ? null : 'Market closed: queued as an after-market order (AMO).', inp.clientId ?? null])
     await tryFill(userId, o, qt)
     const [fresh] = await db('SELECT * FROM orders WHERE id=$1', [o.id])
     return fresh

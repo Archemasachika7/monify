@@ -62,6 +62,7 @@ export function Orders() {
                   <td className="px-2 py-3">
                     <Link to={`/app/stock/${encodeURIComponent(o.symbol)}`} className="font-semibold hover:text-accent">{ticker(o.symbol)}</Link>
                     {o.source === 'script' && <span className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-accent-soft px-1 text-[10px] font-semibold text-accent"><Bot size={10} />script</span>}
+                    {o.source === 'mcp' && <span className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-accent-soft px-1 text-[10px] font-semibold text-accent"><Bot size={10} />AI</span>}
                   </td>
                   <td className="px-2 py-3"><b className={o.side === 'BUY' ? 'text-accent' : 'text-down'}>{o.side}</b> <span className="text-xs text-muted">{o.type}</span></td>
                   <td className="num px-2 py-3 text-right">{o.qty}</td>

@@ -41,6 +41,7 @@ export function Nav() {
           <a href="/#how" className="hover:underline">How it works</a>
           <a href="/#scripts" className="hover:underline">Backtests</a>
           <a href="/#gym" className="hover:underline">Quant Gym</a>
+          <a href="/#get" className="hover:underline">Get the app</a>
         </div>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <button onClick={flip} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}

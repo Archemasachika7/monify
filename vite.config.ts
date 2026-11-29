@@ -4,7 +4,12 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { '/api': process.env.API_URL ?? 'http://localhost:8787' } },
+  server: {
+    proxy: {
+      '/api': process.env.API_URL ?? 'http://localhost:8787',
+      '/mcp': process.env.API_URL ?? 'http://localhost:8787',
+    },
+  },
   build: {
     chunkSizeWarningLimit: 900,
     rollupOptions: {

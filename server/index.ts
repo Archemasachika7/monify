@@ -6,6 +6,8 @@ import { compress } from 'hono/compress'
 import { readFile } from 'node:fs/promises'
 import { db, dbKind, initDb } from './db'
 import { currentUser, endSession, hashPassword, startSession, validEmail, verifyPassword, type User } from './auth'
+import { handleMcp } from './mcp'
+import { createToken, listTokens, mcpMode, revokeToken, TokenError } from './tokens'
 import { nseEnabled, nseOverview, nseSecurity, nseSymbol } from './nseMcp'
 import { INDICES, chart, normSymbol, quote, quotes, search } from './market'
 import { TradeError, cancelOrder, matchOpen, placeOrder, portfolio, resetDemo, setupDemo } from './trading'
@@ -29,6 +31,11 @@ function throttled(c: Context, max = 10, windowMs = 60_000) {
   hits.set(ip, list)
   return list.length > max
 }
+
+// Which AI features this server allows. Holds no secrets, so the public setup guide can use it.
+app.get('/api/setup', (c) => c.json({ mcp: mcpMode() }))
+// Uses API tokens only, never the login cookie.
+app.all('/mcp', handleMcp)
 
 app.get('/api/health', (c) => c.json({ ok: true, db: dbKind }))
 
@@ -114,6 +121,16 @@ authed.get('/nse/security', async (c) => {
     return c.json({ error: 'NSE data is unavailable right now. It will retry shortly.' }, 502)
   }
 })
+
+// Tokens need the login cookie, so one API token can never create or revoke another.
+authed.use('/tokens/*', async (c, next) => { c.header('Cache-Control', 'no-store'); await next() })
+authed.get('/tokens', async (c) => c.json({ mcp: mcpMode(), tokens: await listTokens(c.get('user').id) }))
+authed.post('/tokens', async (c) => {
+  try { return c.json(await createToken(c.get('user').id, await body(c))) }
+  catch (e) { if (e instanceof TokenError) return bad(c, e.message); throw e }
+})
+authed.delete('/tokens/:id', async (c) =>
+  (await revokeToken(c.get('user').id, Number(c.req.param('id'))) ? c.json({ ok: true }) : bad(c, 'Token not found.', 404)))
 
 authed.post('/account/reset', async (c) => { await resetDemo(c.get('user').id); return c.json({ ok: true }) })
 

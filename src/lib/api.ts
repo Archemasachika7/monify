@@ -44,6 +44,10 @@ export interface NseSecurity {
   actions: { exDate: string; purpose: string; type: string; factor: number }[] | null
 }
 
+export type TokenScope = 'read' | 'watchlist' | 'paper'
+export type McpMode = 'off' | 'read' | 'paper'
+export interface ApiToken { id: number; name: string; hint: string; scopes: TokenScope[]; created_at: string; expires_at: string; last_used_at: string | null }
+
 export class ApiError extends Error {
   status: number
   constructor(msg: string, status: number) { super(msg); this.status = status }
@@ -56,7 +60,7 @@ async function req<T>(path: string, init?: RequestInit & { json?: unknown }): Pr
     headers: init?.json !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: init?.json !== undefined ? JSON.stringify(init.json) : init?.body,
   })
-  const data = await r.json().catch(() => ({}))
+  const data = (await r.json().catch(() => ({}))) as { error?: string }
   if (!r.ok) throw new ApiError(data.error ?? `Request failed (${r.status})`, r.status)
   return data as T
 }
@@ -72,6 +76,10 @@ export const api = {
   search: (q: string) => req<{ results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}`),
   nseOverview: () => req<NseOverview>('/nse/overview'),
   nseSecurity: (symbol: string) => req<NseSecurity>(`/nse/security?symbol=${encodeURIComponent(symbol)}`),
+  setup: () => req<{ mcp: McpMode }>('/setup'),
+  tokens: () => req<{ mcp: McpMode; tokens: ApiToken[] }>('/tokens'),
+  createToken: (b: { name: string; days: number; scopes: TokenScope[] }) => req<{ token: string; item: ApiToken }>('/tokens', { method: 'POST', json: b }),
+  revokeToken: (id: number) => req(`/tokens/${id}`, { method: 'DELETE' }),
   portfolio: () => req<Portfolio>('/portfolio'),
   reset: () => req('/account/reset', { method: 'POST', json: {} }),
   orders: () => req<{ orders: Order[] }>('/orders'),

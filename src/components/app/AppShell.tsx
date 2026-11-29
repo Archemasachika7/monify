@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { BookOpen, Briefcase, ChartLine, Code2, Dumbbell, Ellipsis, FileSearch, LayoutGrid, ListOrdered, LogOut, Moon, RotateCcw, Rocket, SquareTerminal, Sun, Table2 } from 'lucide-react'
+import { BookOpen, Briefcase, ChartLine, Code2, Dumbbell, Ellipsis, FileSearch, LayoutGrid, ListOrdered, LogOut, Plug, Moon, RotateCcw, Rocket, SquareTerminal, Sun, Table2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { pct, tone } from '../../lib/money'
@@ -68,6 +68,7 @@ function TopBar() {
   const { user, logout } = useAuth()
   const [theme, flip] = useTheme()
   const [menu, setMenu] = useState(false)
+  const navigate = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setMenu(false) }
@@ -117,6 +118,7 @@ function TopBar() {
                   <p className="mt-2 text-xs text-muted">Practice account · Virtual money</p>
                 </div>
                 <MenuBtn icon={theme === 'dark' ? Sun : Moon} onClick={flip}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</MenuBtn>
+                <MenuBtn icon={Plug} onClick={() => { setMenu(false); navigate('/app/connect') }}>Connect AI</MenuBtn>
                 <MenuBtn icon={BookOpen} onClick={() => { window.location.href = '/#how' }}>How Monify works</MenuBtn>
                 <MenuBtn icon={RotateCcw} onClick={reset}>Reset demo account</MenuBtn>
                 <MenuBtn icon={LogOut} onClick={logout}>Log out</MenuBtn>
