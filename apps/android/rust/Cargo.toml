@@ -1,0 +1,14 @@
+[package]
+name = "monify-android-quant"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+monify-engine = { path = "../../../native/engine" }
+
+[workspace]
