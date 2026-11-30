@@ -1,0 +1,44 @@
+name: Android Rust APK
+on:
+  pull_request:
+    branches: [feature/price-checks-and-reports]
+    paths: ['apps/android/**', 'native/engine/**', '.github/workflows/android-rust.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare-android
+      - run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android x86_64-linux-android
+          npm run build:rust
+      - run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          for abi in arm64-v8a x86_64; do unzip -t "$apk" "lib/$abi/libmonify_quant.so"; done
+          cp "$apk" ../Monify-android-rust.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Monify-Android-Rust
+          path: apps/android/Monify-android-rust.apk
+          retention-days: 14

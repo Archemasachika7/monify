@@ -1,0 +1,9 @@
+[package]
+name = "monify-engine"
+version = "0.1.0"
+description = "Monify's calculations, shared by its native apps"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[dependencies]

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { defaultPeer } from '../../lib/desk'
 import { sym as currencySign } from '../../lib/money'
 import {
@@ -134,6 +134,16 @@ function Tail({ bars }: { bars: DailyBar[] }) {
 
 const HORIZONS = [{ value: 21, label: '1M' }, { value: 63, label: '3M' }, { value: 126, label: '6M' }]
 
+type ScenarioResult = NonNullable<ReturnType<typeof bootstrapPaths>>
+type ScenarioRequest = { returns: number[]; horizon: number; keepDrift: boolean }
+type AndroidQuant = { scenarios(input: ScenarioRequest): Promise<ScenarioResult> }
+
+function androidQuant() {
+  // Capacitor injects this plugin before the Android WebView loads Monify.
+  const native = window as Window & { Capacitor?: { Plugins?: { MonifyQuant?: AndroidQuant } } }
+  return native.Capacitor?.Plugins?.MonifyQuant
+}
+
 export function ScenarioPanel({ symbol }: { symbol: string }) {
   return <WithHistory symbol={symbol}>{(history) => <Scenarios bars={history.bars} />}</WithHistory>
 }
@@ -141,19 +151,46 @@ export function ScenarioPanel({ symbol }: { symbol: string }) {
 function Scenarios({ bars }: { bars: DailyBar[] }) {
   const [horizon, setHorizon] = useState(63)
   const [drift, setDrift] = useState<'none' | 'past'>('none')
-  const result = useMemo(() => bootstrapPaths(logReturns(bars), { horizon, keepDrift: drift === 'past' }), [bars, horizon, drift])
-  if (!result) return <Empty>Scenarios need at least 100 daily returns. This stock has {Math.max(0, bars.length - 1)}.</Empty>
-  const spot = bars[bars.length - 1].close
-  const level = (key: 'p5' | 'p25' | 'p50' | 'p75' | 'p95') => result.bands.map((band) => band[key] * spot)
+  const [native, setNative] = useState<{ request: ScenarioRequest; result: ScenarioResult | null; rust: boolean } | null>(null)
+  const returns = useMemo(() => logReturns(bars), [bars])
+  const request = useMemo(() => ({ returns, horizon, keepDrift: drift === 'past' }), [returns, horizon, drift])
+  const plugin = androidQuant()
+  const browserResult = useMemo(() => plugin ? null : bootstrapPaths(returns, request), [plugin, returns, request])
+  useEffect(() => {
+    if (!plugin || request.returns.length < 100) return
+    let active = true
+    void plugin.scenarios(request).then(
+      (result) => { if (active) setNative({ request, result, rust: true }) },
+      () => { if (active) setNative({ request, result: bootstrapPaths(request.returns, request), rust: false }) },
+    )
+    return () => { active = false }
+  }, [plugin, request])
+
+  if (returns.length < 100) return <Empty>Scenarios need at least 100 daily returns. This stock has {returns.length}.</Empty>
+  const current = native?.request === request ? native : null
+  const result = plugin ? current?.result : browserResult
   return (
     <div className="desk-fill">
       <div className="desk-tools">
         <Choice label="Horizon" value={horizon} options={HORIZONS} onChange={setHorizon} />
         <Choice label="Average return" value={drift} onChange={setDrift} options={[{ value: 'none', label: 'No trend' }, { value: 'past', label: 'Past trend' }]} />
       </div>
+      {result
+        ? <ScenarioResults result={result} spot={bars[bars.length - 1].close} count={returns.length} keepDrift={request.keepDrift} rust={current?.rust ?? false} />
+        : <Empty busy={Boolean(plugin && !current)}>{plugin && !current ? 'Calculating scenarios.' : 'Scenarios could not be calculated.'}</Empty>}
+    </div>
+  )
+}
+
+function ScenarioResults({ result, spot, count, keepDrift, rust }: {
+  result: ScenarioResult; spot: number; count: number; keepDrift: boolean; rust: boolean
+}) {
+  const level = (key: 'p5' | 'p25' | 'p50' | 'p75' | 'p95') => result.bands.map((band) => band[key] * spot)
+  return (
+    <>
       <Sized>
         {(width, height) => (
-          <Plot width={width} height={height} ariaLabel={`Range of simulated prices over ${horizon} sessions`}
+          <Plot width={width} height={height} ariaLabel={`Range of simulated prices over ${result.horizon} sessions`}
             format={(v) => v.toLocaleString('en-IN', { maximumFractionDigits: v < 100 ? 1 : 0 })}
             labels={result.bands.map((_, i) => (i ? `Day ${i}` : 'Today'))}
             series={[{ name: 'Median', color: 'var(--series-1)', values: level('p50') }]}
@@ -170,10 +207,12 @@ function Scenarios({ bars }: { bars: DailyBar[] }) {
         ['95% shortfall', pct(result.shortfall95), 'Average loss in the worst 5% of paths'],
       ]} />
       <Note>
-        {result.paths.toLocaleString('en-IN')} paths built from {bars.length - 1} past returns, in runs averaging 10 days. This is a scenario range, not a forecast: it cannot contain a shock worse than its history.
-        {drift === 'past' && ' Past trend assumes the recent average return continues, which is often wrong.'}
+        {result.paths.toLocaleString('en-IN')} paths built from {count} past returns, in runs averaging 10 days.
+        {rust && ' Calculated on this device with Rust.'}
+        {' This is a scenario range, not a forecast: it cannot contain a shock worse than its history.'}
+        {keepDrift && ' Past trend assumes the recent average return continues, which is often wrong.'}
       </Note>
-    </div>
+    </>
   )
 }
 
