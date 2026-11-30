@@ -42,3 +42,25 @@ jobs:
           name: Monify-Android-Rust
           path: apps/android/Monify-android-rust.apk
           retention-days: 14
+      - name: Run the installed APK and exercise its JavaScript-to-Rust bridge
+        working-directory: .
+        timeout-minutes: 16
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo chmod 666 /dev/kvm
+          sdkmanager 'system-images;android-35;google_apis;x86_64' 'emulator'
+          echo no | avdmanager create avd --force -n monify -k 'system-images;android-35;google_apis;x86_64' --device pixel
+          emulator -avd monify -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 360 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]]; do sleep 3; done'
+          node .github/android-rust-smoke.mjs &
+          adb reverse tcp:8793 tcp:8793
+          adb install apps/android/Monify-android-rust.apk
+          adb shell input keyevent 82
+          adb shell am start -W -n app.monify.test/.MainActivity
+          for attempt in {1..60}; do
+            if [[ -f android-smoke-pass ]]; then cat android-smoke-pass; exit 0; fi
+            if [[ -f android-smoke-fail ]]; then cat android-smoke-fail; exit 1; fi
+            sleep 2
+          done
+          adb logcat -d -s Capacitor Capacitor/Console AndroidRuntime chromium | tail -80
+          exit 1
