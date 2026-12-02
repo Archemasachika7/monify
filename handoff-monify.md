@@ -100,7 +100,7 @@ The user says they asked for item 8 before. No earlier request was found in this
 ### Project
 - Repo: https://github.com/Archemasachika7/monify (private)
 - Folder: `C:\Users\begin\market-edge-app`
-- Branch: `feature/price-checks-and-reports`. Last commit: `d026539`. **All later work is uncommitted.** Git listed 111 changed or new entries at the last count, including this report. They are not all Claude's
+- Branches: on 2026-12-02 the work was committed as `c44a342` on `feature/price-checks-and-reports`, and `main` was moved forward to the same commit on this PC. Nothing combined differently: `main` had no commits of its own. **Neither branch has been pushed to GitHub**, because a push could start a deployment. `Launch-Monify-Branches.cmd` was not committed. Its author is unknown, and it runs a script from a folder that Git ignores
 - Local app: http://127.0.0.1:5198/app
 - Stack: React 19, Vite, Tailwind 4, Hono, TypeScript, PGlite or Postgres, and Rust
 - Starting practice money: Rs 10,00,000 and $10,000
@@ -108,11 +108,11 @@ The user says they asked for item 8 before. No earlier request was found in this
 ### Code checks on 2026-12-01
 | Check | Result |
 |---|---|
-| Automated tests | 87 of 87 passed |
+| Automated web tests | 87 of 87 passed |
 | Types | Passed |
 | Lint (`npx eslint src server tests`) | 0 errors, 5 warnings |
 | Separate web build | Passed |
-| Native apps | Not checked in this round |
+| Rust tests (`cargo test --offline --locked --profile quick` in `native`) | 14 of 14 passed: 7 for the Windows app and 7 for the engine. On this PC, remove `C:MinGWin` from `PATH` first, because its old `dlltool` cannot build Windows libraries |
 
 ### Money logic: `tests/trading.test.ts` (10 tests, all pass)
 - 300 random trade attempts matched separate calculations of cash, average cost, realised profit and total profit. Trades that should be refused were refused.
