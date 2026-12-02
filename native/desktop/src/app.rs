@@ -3,7 +3,7 @@ use crate::account::AccountView;
 use crate::panels::{self, View};
 use crate::store::{Load, Store};
 use crate::theme;
-use crate::widgets::{change, empty, grouped, muted, note};
+use crate::widgets::{brand, change, empty, grouped, muted, note};
 use crate::workspace::{PANELS, Workspace, is_panel};
 use eframe::egui::{
     Align, Button, CentralPanel, ComboBox, Context, Event, Frame, Grid, Id, Key, Layout, Modal,
@@ -34,6 +34,9 @@ pub struct App {
     earlier_at: usize,
     message: String,
     help: bool,
+    /// The page and number of panes now shown, and when they first appeared, so a change can fade in.
+    view: (Page, usize),
+    shown_at: f64,
 }
 
 impl App {
@@ -52,6 +55,8 @@ impl App {
             earlier_at: 0,
             message: String::new(),
             help: false,
+            view: (Page::Desk, 0),
+            shown_at: 0.0,
         }
     }
 
@@ -143,6 +148,7 @@ impl App {
 
     fn top_bar(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
+            brand(ui);
             ui.label(RichText::new("Monify").font(theme::bold(20.0)));
             ui.add_space(6.0);
             let width = (ui.available_width() - 550.0).max(120.0);
@@ -398,8 +404,12 @@ impl App {
             self.workspace.focus = index;
         }
         let focused = self.workspace.focus == index;
-        let edge = if focused { theme::FOCUS } else { theme::LINE };
-        ui.painter().rect_filled(rect, 6.0, theme::PANEL);
+        // The lime edge moves to the chosen pane over 0.15 seconds.
+        let glow =
+            ui.ctx()
+                .animate_bool_with_time(Id::unique("pane-focus").with(index), focused, 0.15);
+        let edge = theme::line().lerp_to_gamma(theme::FOCUS, glow);
+        ui.painter().rect_filled(rect, 6.0, theme::panel());
         ui.painter()
             .rect_stroke(rect, 6.0, Stroke::new(1.0, edge), StrokeKind::Inside);
 
@@ -480,13 +490,14 @@ fn pane_title(code: &str) -> String {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        theme::follow_windows(&ctx);
         self.store.update(&ctx);
         self.shortcuts(&ctx);
 
-        let bar = Frame::new().fill(theme::BG).inner_margin(8);
+        let bar = Frame::new().fill(theme::bg()).inner_margin(8);
         Panel::top("top").frame(bar).show(ui, |ui| self.top_bar(ui));
         if !self.store.indices.is_empty() {
-            let frame = Frame::new().fill(theme::BG).inner_margin(6);
+            let frame = Frame::new().fill(theme::bg()).inner_margin(6);
             Panel::top("tape").frame(frame).show(ui, |ui| self.tape(ui));
         }
         Panel::bottom("status")
@@ -497,8 +508,20 @@ impl eframe::App for App {
             .exact_size(176.0)
             .resizable(false)
             .show(ui, |ui| self.market_list(ui));
-        let main = Frame::new().fill(theme::BG).inner_margin(6);
+        let main = Frame::new().fill(theme::bg()).inner_margin(6);
         CentralPanel::default().frame(main).show(ui, |ui| {
+            // A new page or layout fades in over 0.18 seconds.
+            let view = (self.page, self.workspace.layout);
+            let now = ctx.input(|input| input.time);
+            if view != self.view {
+                self.view = view;
+                self.shown_at = now;
+            }
+            let fade = ((now - self.shown_at) / 0.18).clamp(0.0, 1.0) as f32;
+            if fade < 1.0 {
+                ctx.request_repaint();
+                ui.multiply_opacity(1.0 - (1.0 - fade).powi(3));
+            }
             let loaded = !self.store.indices.is_empty();
             match (self.store.connected, self.page) {
                 (None, _) => empty(ui, "Connecting to Monify…", true),

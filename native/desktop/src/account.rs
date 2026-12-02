@@ -2,7 +2,9 @@
 use crate::api::{Account, Order, Ticket};
 use crate::store::{Load, Store};
 use crate::theme;
-use crate::widgets::{choice, direction, empty, grouped, money, muted, note, num, stats};
+use crate::widgets::{
+    choice, direction, empty, grouped, main_button, money, muted, note, num, stats,
+};
 use eframe::egui::{Button, Frame, Grid, Id, Key, Modal, RichText, ScrollArea, TextEdit, Ui};
 use monify_engine::commands::resolve_ticker;
 use std::mem;
@@ -44,8 +46,8 @@ impl Default for AccountView {
 
 fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     Frame::new()
-        .fill(theme::PANEL)
-        .stroke((1.0, theme::LINE))
+        .fill(theme::panel())
+        .stroke((1.0, theme::line()))
         .corner_radius(6)
         .inner_margin(14)
         .show(ui, |ui| {
@@ -131,7 +133,7 @@ impl AccountView {
             } else {
                 "Log in"
             };
-            send |= ui.add_enabled(can_send, Button::new(label)).clicked();
+            send |= ui.add_enabled(can_send, main_button(label)).clicked();
             if send && can_send {
                 // The password leaves the form as soon as it is sent, and it is never saved.
                 store.log_in(
@@ -183,7 +185,7 @@ impl AccountView {
                 short_field("Limit price", &mut self.limit, 90.0);
             }
             if ui
-                .add_enabled(!store.busy, Button::new("Review order"))
+                .add_enabled(!store.busy, main_button("Review order"))
                 .clicked()
             {
                 match self.read_ticket() {
@@ -259,7 +261,7 @@ impl AccountView {
                 if ui
                     .add_enabled(
                         !store.busy,
-                        Button::new(if retry {
+                        main_button(if retry {
                             "Retry same demo order"
                         } else {
                             "Place demo order"

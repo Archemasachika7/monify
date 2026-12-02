@@ -1,6 +1,9 @@
 //! Small pieces shared by the screens, and helpers that keep slow work out of drawing.
 use crate::theme;
-use eframe::egui::{Color32, Context, RichText, Ui};
+use eframe::egui::{
+    Align2, Button, Color32, Context, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke,
+    Ui, vec2,
+};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::thread;
 use std::time::Instant;
@@ -134,7 +137,7 @@ pub fn direction(value: f64) -> Color32 {
     } else if value < 0.0 {
         theme::DOWN
     } else {
-        theme::MUTED
+        theme::muted()
     }
 }
 
@@ -150,7 +153,7 @@ pub fn change(ui: &mut Ui, percent: f64) {
 }
 
 pub fn muted(text: impl Into<String>) -> RichText {
-    RichText::new(text).color(theme::MUTED)
+    RichText::new(text).color(theme::muted())
 }
 
 /// The main result in a panel, followed by what it means.
@@ -170,10 +173,81 @@ pub fn empty(ui: &mut Ui, text: &str, loading: bool) {
     ui.add_space(ui.available_height() * 0.35);
     ui.vertical_centered(|ui| {
         if loading {
-            ui.spinner();
+            candles(ui);
         }
         ui.label(muted(text));
     });
+}
+
+/// The loading drawing from the website: three candles rise, then a line runs across their tops.
+/// One loop takes 1.6 seconds, and the text beside it says what is loading.
+pub fn candles(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(64.0, 46.0), Sense::hover());
+    let time = ui.input(|input| input.time) as f32 % 1.6;
+    let painter = ui.painter_at(rect);
+    let ease = |t: f32| 1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3);
+    let base = rect.bottom() - 4.0;
+    let tops = [22.0, 30.0, 18.0];
+    let mut points = Vec::new();
+    for (i, height) in tops.iter().enumerate() {
+        let x = rect.left() + 12.0 + i as f32 * 20.0;
+        let grown = ease((time - i as f32 * 0.12) / 0.4);
+        let top = base - height * (0.3 + 0.7 * grown);
+        painter.line_segment(
+            [Pos2::new(x, base), Pos2::new(x, top - 4.0)],
+            Stroke::new(1.5, theme::muted()),
+        );
+        painter.rect_filled(
+            Rect::from_min_max(Pos2::new(x - 4.0, top), Pos2::new(x + 4.0, base - 3.0)),
+            2.0,
+            theme::line(),
+        );
+        points.push(Pos2::new(x, top - 4.0));
+    }
+    // The line draws itself across the candle tops, then a lime dot travels along it.
+    let drawn = ease((time - 0.5) / 0.5);
+    if drawn > 0.0 {
+        let along = |t: f32| {
+            let scaled = t * 2.0;
+            let i = (scaled.floor() as usize).min(1);
+            points[i].lerp(points[i + 1], scaled - i as f32)
+        };
+        let end = along(drawn);
+        painter.line_segment(
+            [points[0], if drawn < 0.5 { end } else { points[1] }],
+            Stroke::new(2.0, theme::SIGNAL),
+        );
+        if drawn > 0.5 {
+            painter.line_segment([points[1], end], Stroke::new(2.0, theme::SIGNAL));
+        }
+        painter.circle_filled(end, 3.5, theme::SIGNAL);
+    }
+    ui.ctx().request_repaint();
+}
+
+/// The screen's main action: lime with dark text, as on the website.
+pub fn main_button(text: &str) -> Button<'static> {
+    Button::new(
+        RichText::new(text.to_owned())
+            .color(theme::ON_SIGNAL)
+            .font(theme::bold(14.0)),
+    )
+    .fill(theme::SIGNAL)
+    .stroke(Stroke::NONE)
+}
+
+/// A small lime tile with "M", beside the word Monify.
+pub fn brand(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(6), theme::SIGNAL);
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        "M",
+        FontId::new(16.0, eframe::egui::FontFamily::Name("bold".into())),
+        theme::ON_SIGNAL,
+    );
 }
 
 /// Buttons where one option is always chosen.

@@ -91,7 +91,7 @@ fn base<'a>(id: Id, height: f32) -> Plot<'a> {
     Plot::new(id)
         .height(height)
         .show_background(false)
-        .grid_color(theme::LINE)
+        .grid_color(theme::line())
         .y_grid_spacer(marks)
         .allow_scroll(false)
         .allow_boxed_zoom(false)
@@ -169,7 +169,7 @@ pub fn lines(ui: &mut Ui, id: Id, height: f32, chart: Chart<'_>, format: fn(f64)
             let style = LineStyle::dashed_loose();
             plot.hline(
                 HLine::new(name, value)
-                    .color(theme::MUTED)
+                    .color(theme::muted())
                     .style(style)
                     .allow_hover(false),
             );
@@ -359,7 +359,7 @@ pub fn candles(
             .show(ui, move |plot| {
                 plot.bar_chart(
                     BarChart::new("Volume", volume)
-                        .color(theme::MUTED)
+                        .color(theme::muted())
                         .allow_hover(false),
                 );
             });

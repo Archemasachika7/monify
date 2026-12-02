@@ -270,7 +270,7 @@ fn vol(ui: &mut Ui, id: Id, key: &str, loaded: &Loaded, view: &mut View) {
         "20-session volatility, above {:.0}% of its readings",
         now.percentile * 100.0
     );
-    readout(ui, &pct(now.now, 1), theme::INK, &about);
+    readout(ui, &pct(now.now, 1), theme::ink(), &about);
     ui.horizontal(|ui| {
         let options = [
             (VolView::Cone, "Cone"),
@@ -393,7 +393,7 @@ fn tail(ui: &mut Ui, id: Id, key: &str, loaded: &Loaded, view: &mut View) {
             readout(
                 ui,
                 verdict,
-                if rejected { theme::WARN } else { theme::INK },
+                if rejected { theme::WARN } else { theme::ink() },
                 &about,
             );
         }
@@ -402,7 +402,7 @@ fn tail(ui: &mut Ui, id: Id, key: &str, loaded: &Loaded, view: &mut View) {
                 "moved more than 3 standard deviations. A normal curve expects {:.1}.",
                 shape.normal_beyond3
             );
-            readout(ui, &format!("{} days", shape.beyond3), theme::INK, &about);
+            readout(ui, &format!("{} days", shape.beyond3), theme::ink(), &about);
         }
     }
     ui.horizontal(|ui| {
@@ -643,7 +643,7 @@ fn pair(ui: &mut Ui, id: Id, pane: &Pane, view: &mut View, store: &mut Store) {
     };
     let none = result.verdict == Verdict::None;
     let (verdict, color) = match result.verdict {
-        Verdict::Cointegrated => ("Cointegrated at 5%", theme::INK),
+        Verdict::Cointegrated => ("Cointegrated at 5%", theme::ink()),
         Verdict::Weak => ("Weak evidence (10%)", theme::WARN),
         Verdict::None => ("No cointegration found", theme::WARN),
     };
@@ -832,7 +832,7 @@ fn correlation(ui: &mut Ui, symbol: &str, view: &mut View, store: &mut Store) ->
             Align2::CENTER_CENTER,
             shown,
             font.clone(),
-            theme::MUTED,
+            theme::muted(),
         );
     }
     for (row, values) in result.matrix.iter().enumerate() {
@@ -849,14 +849,14 @@ fn correlation(ui: &mut Ui, symbol: &str, view: &mut View, store: &mut Store) ->
             painter.rect_filled(
                 spot,
                 2.0,
-                theme::CELL.lerp_to_gamma(tint, value.abs() as f32 * 0.85),
+                theme::cell().lerp_to_gamma(tint, value.abs() as f32 * 0.85),
             );
             painter.text(
                 spot.center(),
                 Align2::CENTER_CENTER,
                 num(*value, 2),
                 font.clone(),
-                theme::INK,
+                theme::ink(),
             );
             if pointer.is_some_and(|at| spot.contains(at)) {
                 hovered = Some((row, column, *value));
@@ -876,7 +876,7 @@ fn correlation(ui: &mut Ui, symbol: &str, view: &mut View, store: &mut Store) ->
         let color = if *name == symbol {
             theme::FOCUS
         } else {
-            theme::INK
+            theme::ink()
         };
         let button = Button::new(RichText::new(short(name)).size(12.0).color(color))
             .frame(false)
@@ -903,7 +903,7 @@ fn correlation(ui: &mut Ui, symbol: &str, view: &mut View, store: &mut Store) ->
     };
     let space = Rect::from_min_size(readout_at, vec2(width, 28.0));
     ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(space), |ui| {
-        readout(ui, &num(value, 2), theme::INK, &about);
+        readout(ui, &num(value, 2), theme::ink(), &about);
     });
     ui.advance_cursor_after_rect(area);
     let gaps = if missing.is_empty() {
@@ -981,7 +981,7 @@ fn option(ui: &mut Ui, id: Id, loaded: &Loaded, view: &mut View) {
     let space = Rect::from_min_size(header, vec2(ui.available_width(), 28.0));
     let after = ui.cursor();
     ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(space), |ui| {
-        readout(ui, &shown, theme::INK, "model value per share");
+        readout(ui, &shown, theme::ink(), "model value per share");
     });
     ui.advance_cursor_after_rect(Rect::from_min_max(after.min, after.min));
 
