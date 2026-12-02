@@ -26,17 +26,18 @@ export function Nav() {
     try { localStorage.setItem('theme', t) } catch { /* ignore */ }
   }
 
-  const home = useLocation().pathname === '/'
-  const primary = home ? 'bg-white text-market-night hover:bg-market-paper' : 'bg-ink text-bg hover:opacity-85'
+  // The landing, login and sign-up pages share the paper menu.
+  const home = ['/', '/login', '/signup'].includes(useLocation().pathname)
+  const primary = home ? 'bg-[var(--signal)] text-market-night hover:bg-[var(--signal-hover)]' : 'bg-ink text-bg hover:opacity-85'
 
   return (
-    <header className={home ? 'fixed inset-x-0 top-0 z-30 border-b border-white/15 bg-market-night text-white' : 'sticky top-0 z-20 border-b border-line bg-panel'}>
-      {home && <a href="#main-content" className="sr-only z-50 rounded bg-panel px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>}
-      <nav aria-label="Site" className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-8 sm:px-5">
+    <header className={home ? 'landing-nav' : 'sticky top-0 z-20 border-b border-line bg-panel'}>
+      {home && <a href="#main-content" className="sr-only z-50 rounded bg-panel px-4 py-2 text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>}
+      <nav aria-label="Site" className={`${home ? 'landing-bar' : 'landing-wrap'} flex h-16 items-center gap-2 sm:gap-8`}>
         <Link to="/" className="flex min-h-11 shrink-0 items-center gap-2">
           <Brand />
         </Link>
-        <div className={`hidden gap-5 text-sm font-medium md:flex ${home ? 'text-market-mist' : 'text-muted'}`}>
+        <div className={`hidden gap-5 text-sm font-medium lg:flex ${home ? 'text-market-mist' : 'text-muted'}`}>
           <a href="/#features" className="hover:underline">Features</a>
           <a href="/#how" className="hover:underline">How it works</a>
           <a href="/#scripts" className="hover:underline">Backtests</a>

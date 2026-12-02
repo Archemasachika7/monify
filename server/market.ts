@@ -100,9 +100,14 @@ export function quote(symbol: string): Promise<Quote> {
 }
 
 export async function quotes(symbols: string[]) {
-  const uniq = [...new Set(symbols.map(normSymbol))].slice(0, 40)
-  const out = await Promise.allSettled(uniq.map(quote))
-  return out.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+  const uniq = [...new Set(symbols.map(normSymbol))]
+  // Get prices for every symbol, 40 at a time. Leaving any out would give large accounts old prices and stop their orders from filling.
+  const found: Quote[] = []
+  for (let i = 0; i < uniq.length; i += 40) {
+    const out = await Promise.allSettled(uniq.slice(i, i + 40).map(quote))
+    found.push(...out.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
+  }
+  return found
 }
 
 const RANGES: Record<string, [string, string, number]> = {

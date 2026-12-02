@@ -41,7 +41,7 @@ export function Ipo() {
   return (
     <motion.div variants={stagger(3, 0.06)} initial="hidden" animate="show" className="space-y-4">
       <motion.div variants={rise}>
-        <h1 className="font-display text-3xl font-semibold">IPO GMP estimator</h1>
+        <h1 className="page-title">IPO GMP estimator</h1>
         <p className="text-sm text-muted">Enter the live subscription numbers for an IPO and get an estimated listing gain and grey market premium. Free, no sign-up needed beyond your demo account.</p>
       </motion.div>
 

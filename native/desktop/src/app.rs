@@ -75,12 +75,13 @@ impl App {
                 self.account.symbol = symbol.unwrap_or_else(|| active.clone());
                 self.page = Page::Account;
             }
-            Ok(Command::Link { code, .. }) => {
-                self.message = format!(
-                    "{code} is not in the native app yet. To use it, open {} in your browser.",
-                    self.store.server()
-                );
-                return;
+            Ok(Command::Link { code, symbol }) => {
+                if let Err(message) =
+                    crate::tools::open(self.store.server(), code, symbol.as_deref())
+                {
+                    self.message = message;
+                    return;
+                }
             }
             Ok(Command::Panel {
                 code: Some(code), ..
@@ -144,7 +145,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Monify").font(theme::bold(20.0)));
             ui.add_space(6.0);
-            let width = (ui.available_width() - 480.0).max(200.0);
+            let width = (ui.available_width() - 550.0).max(120.0);
             let edit = TextEdit::singleline(&mut self.command)
                 .id(Id::unique(COMMAND))
                 .hint_text("Type a ticker and code, such as TCS VOL. Press / to start.")
@@ -184,6 +185,17 @@ impl App {
             for (page, name) in [(Page::Desk, "Desk"), (Page::Account, "Account")] {
                 ui.selectable_value(&mut self.page, page, name);
             }
+            ui.menu_button("Tools", |ui| {
+                for &(code, label, _) in crate::tools::TOOLS {
+                    if ui.button(label).clicked() {
+                        let active = &self.workspace.panes[self.workspace.focus].symbol;
+                        self.message = crate::tools::open(self.store.server(), code, Some(active))
+                            .err()
+                            .unwrap_or_default();
+                        ui.close();
+                    }
+                }
+            });
             ui.separator();
             for panes in [1, 2, 4] {
                 let about = format!("Show {panes} {}", if panes == 1 { "pane" } else { "panes" });
@@ -244,11 +256,24 @@ impl App {
     fn market_list(&mut self, ui: &mut Ui) {
         let active = self.workspace.panes[self.workspace.focus].symbol.clone();
         let mut picked = None;
+        let mut watch_change = None;
         ScrollArea::vertical().id_salt("markets").show(ui, |ui| {
             if let Load::Ready(account) = &self.store.account
                 && self.store.user.is_some()
             {
                 ui.label(RichText::new("Watchlist").font(theme::bold(14.0)));
+                let watching = account.watchlist.iter().any(|item| item.symbol == active);
+                let label = if watching {
+                    format!("Remove {active}")
+                } else {
+                    format!("Watch {active}")
+                };
+                if ui
+                    .add_enabled(!self.store.busy, Button::new(label))
+                    .clicked()
+                {
+                    watch_change = Some(!watching);
+                }
                 if account.watchlist.is_empty() {
                     note(ui, "Your watchlist is empty.");
                 }
@@ -283,6 +308,9 @@ impl App {
             }
         });
         self.pick(picked);
+        if let Some(add) = watch_change {
+            self.store.watch(active, add);
+        }
     }
 
     fn status_bar(&mut self, ui: &mut Ui) {

@@ -64,9 +64,10 @@ export function Stock() {
         <motion.section variants={rise} className="card">
           <header className="flex flex-wrap items-start gap-4 p-5">
             <Link to="/app" aria-label="Back" className="mt-1 text-muted hover:text-ink lg:hidden"><ArrowLeft size={18} /></Link>
-            <span className="hidden sm:block"><SymbolAvatar symbol={symbol} size={48} /></span>
+            <span className="max-sm:hidden"><SymbolAvatar symbol={symbol} size={48} /></span>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="sm:hidden"><SymbolAvatar symbol={symbol} size={28} /></span>
                 <h1 className="truncate text-xl font-bold tracking-tight">{ticker(symbol)}</h1>
                 <span className="rounded-md border border-line px-1.5 py-px text-[10px] font-semibold text-muted">{exch(symbol, quote?.exchange)}</span>
                 {quote && <span className={`shrink-0 rounded-md px-1.5 py-px text-[10px] font-semibold ${quote.marketOpen ? "bg-accent-soft text-accent" : "bg-sunk text-muted"}`}>{quote.marketOpen ? 'Market open' : 'Market closed'}</span>}
@@ -135,13 +136,13 @@ export function Stock() {
         )}
       </div>
 
-      <motion.aside variants={rise} className="space-y-4 lg:sticky lg:top-[7.5rem] lg:self-start">
+      <motion.aside variants={rise} className="space-y-4 lg:sticky lg:top-[7.125rem] lg:self-start">
         <section className="card p-4">
           <h2 className="mb-3 font-semibold">Paper trade</h2>
           {tradable ? (
             <>
               <div className="grid grid-cols-2 gap-2">
-                <motion.button whileTap={{ scale: 0.97 }} onClick={() => setPad('BUY')} className="rounded-md bg-accent py-3 text-sm font-bold text-on-accent">Paper buy</motion.button>
+                <motion.button whileTap={{ scale: 0.97 }} onClick={() => setPad('BUY')} className="rounded-md main-action py-3 text-sm font-bold">Paper buy</motion.button>
                 <motion.button whileTap={{ scale: 0.97 }} onClick={() => setPad('SELL')} disabled={!holding}
                   className="rounded-md border border-line py-3 text-sm font-bold text-ink hover:bg-sunk disabled:cursor-not-allowed disabled:opacity-40">Paper sell</motion.button>
               </div>

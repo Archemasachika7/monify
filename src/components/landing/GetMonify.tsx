@@ -100,7 +100,7 @@ export function GetMonify({ signedIn }: { signedIn: boolean }) {
   return (
     <>
       <section id="get" className="scroll-mt-20 border-b border-line py-14 sm:py-20">
-        <h2 className="font-display text-3xl font-semibold sm:text-4xl">Use Monify in your browser, or install it</h2>
+        <h2 className="landing-heading">Use Monify in your browser, or install it</h2>
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">Choose the version for your device. Every version needs a connection to a Monify server.</p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
           <Card icon={Globe} title="Web" text="Nothing to download. Works in any modern browser." className="sm:col-span-2" here={device === 'other'}
@@ -121,7 +121,7 @@ export function GetMonify({ signedIn }: { signedIn: boolean }) {
       </section>
 
       <section id="connect" className="scroll-mt-20 border-b border-line py-14 sm:py-20">
-        <h2 className="font-display text-3xl font-semibold sm:text-4xl">Connect Monify to your AI</h2>
+        <h2 className="landing-heading">Connect Monify to your AI</h2>
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
           Use MCP, the Claude plugin, or your terminal. {setup?.mcp === 'paper' && 'You can allow demo orders, which use virtual money. '}Monify cannot place real trades.
         </p>

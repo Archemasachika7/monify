@@ -22,7 +22,7 @@ export function StrategyLab({ initial }: { initial: string }) {
     if (!histories.length) throw new Error(`No daily history for ${ticker}.`)
     const history = histories[0]
     const stats = walkForward(history.bars, family, costBps)
-    if (!stats) throw new Error('This test requires at least 246 completed daily bars.')
+    if (!stats) throw new Error('This test requires at least 247 completed daily bars.')
     return { stats, history, cost: costBps }
   })
 

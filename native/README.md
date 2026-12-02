@@ -15,15 +15,15 @@ The Desk works without logging in. Log in on the Account page to see your portfo
 ## What it has
 
 - **Desk:** GP, VOL, DIST, MC, PAIR, CORR and OV, in 1, 2 or 4 panes. The layout is saved in `%APPDATA%\Monify\native-desk.json`.
-- **Account:** portfolio, watchlist and demo orders. You must confirm each order before it is sent.
-- **Not included yet:** Screener, Compare, Portfolio risk, Strategy lab, Notes, Event study, scripts, sign-up, AI connections and watchlist changes. Use these in the browser. MON, MAP and DES need NSE data, which is off.
+- **Account:** create an account, sign in, edit the watchlist, review balances and holdings, and confirm demo orders.
+- **Tools:** the research terminal, scripts, Python lab, AI connections and personal vault open in dedicated Microsoft Edge windows using the local server. Sign in there once. MON, MAP and DES require the optional NSE feed.
 
 ## Safety
 
 - It connects only to `127.0.0.1`, ignores proxies and does not follow redirects. `MONIFY_SERVER` can change the port, but not the address.
 - It checks that Monify is answering before it logs in, checks a saved login or loads prices. This catches other programs using the port by mistake. It cannot catch a program that deliberately copies Monify's reply.
 - It never saves your password. Windows Credential Manager keeps the login session. Logging out ends the session on the server and removes it from Windows. If the server session cannot be ended, the app tells you.
-- It never sends an order again automatically, because that could place it twice. It cannot place real trades.
+- A confirmed demo order gets a request ID. If the reply is missing, **Review order to retry** shows the same order and reuses that ID after you confirm it again. Pending retries last while your account is open in this app. The server must support request IDs before this version can send demo orders.
 - The connection is not encrypted. Before it can use a server on another computer, it needs HTTPS and a login that can be revoked for each device.
 
 ## Build and test
@@ -40,12 +40,14 @@ Then run the command you need:
 
 | Command | What it does |
 |---|---|
-| `cargo build --locked --profile quick -p monify-desktop` | Makes a test build in `target/quick`. This takes less than a minute after the first build |
-| `cargo build --locked --release -p monify-desktop` | Makes the fully optimised app in `target/release`. The last builds took 3 to 6 minutes |
-| `cargo test --locked --profile quick` | Runs the Rust tests |
-| `cargo clippy --locked --profile quick --all-targets -- -D warnings` | Checks the Rust code |
+| `cargo build --offline --locked --profile quick -p monify-desktop` | Makes a test build in `target/quick`. This takes less than a minute after the first build |
+| `cargo build --offline --locked --release -p monify-desktop` | Makes the fully optimised app in `target/release`. The last builds took 3 to 6 minutes |
+| `cargo test --offline --locked --profile quick` | Runs the Rust tests |
+| `cargo clippy --offline --locked --profile quick --all-targets -- -D warnings` | Checks the Rust code |
 
-Close the app before you build it again. `Cargo.lock` sets the exact library versions, and `--locked` stops Cargo from changing them. If the libraries are not already on the PC, Cargo downloads them.
+Close the app before you build it again. `Cargo.lock` sets the exact library versions. With `--offline`, missing libraries cause the build to stop. Ask the owner before downloading them.
+
+The 30 November retry change passed all 14 Rust tests and the offline quick Windows build. The native retry screen still needs a window test. The existing lockfile already contained the `getrandom` crate used for the new IDs.
 
 After changing `src/lib/quant.ts`, the Desk commands in `src/lib/desk.ts`, or the helpers in `src/lib/terminalMath.ts` that the tests use, run this in the main project folder:
 

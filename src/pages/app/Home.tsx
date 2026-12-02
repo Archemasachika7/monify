@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, ArrowUpRight, Code2, Dumbbell, FlaskConical, Plus, Rocket, Search, Trash2, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Bookmark, Code2, Dumbbell, FlaskConical, ListOrdered, Plus, Rocket, Search, SquareTerminal, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Fund, type Holding, type IndexItem, type WatchItem } from '../../lib/api'
@@ -9,6 +9,7 @@ import { DUR, EASE, rise, stagger } from '../../lib/motion'
 import { usePoll } from '../../lib/usePoll'
 import { SymbolSearch } from '../../components/app/SymbolSearch'
 import { AreaChart } from '../../components/app/AreaChart'
+import { Rosette } from '../../components/app/Rosette'
 import { LiveSpark, SymbolAvatar, symbolHash, tileColor, useIsDark } from '../../components/app/Spark'
 import { toast } from '../../components/app/Toast'
 
@@ -49,14 +50,15 @@ export function Home() {
 
   return (
     <motion.div variants={stagger(7, 0.05)} initial="hidden" animate="show" className="space-y-5 sm:space-y-6">
-      <motion.header variants={rise} className="flex flex-wrap items-end justify-between gap-4 pt-1">
+      <motion.header variants={rise} className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3 pt-1">
         <div>
-          <p className="text-sm text-muted">{today}</p>
-          <h1 className="font-display mt-1 text-3xl font-semibold sm:text-[2.6rem]">{greeting()}{first ? `, ${first}` : ''}</h1>
+          <h1 className="page-title">{greeting()}{first ? `, ${first}` : ''}</h1>
+          <p className="mt-1 text-sm text-muted">{today}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <MarketChip label="NSE" open={nse?.marketOpen} />
-          <MarketChip label="NYSE" open={us?.marketOpen} />
+        <div className="workspace-actions">
+          <Link to="/app/desk" className="main-action"><SquareTerminal size={17} aria-hidden /> Open Desk</Link>
+          <a href="#dashboard-watchlist"><Bookmark size={17} aria-hidden /> Watchlist</a>
+          <Link to="/app/orders"><ListOrdered size={17} aria-hidden /> Review orders</Link>
         </div>
       </motion.header>
 
@@ -72,36 +74,47 @@ export function Home() {
           bench={ix.data?.indices.find((i) => i.symbol === BENCH[cur].symbol)} />
       </motion.div>
 
-      <motion.section variants={rise} aria-label="Market indices" className="scroll-thin -mx-3 flex snap-x gap-3 overflow-x-auto px-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0 lg:grid-cols-5">
+      <motion.section variants={rise} aria-labelledby="market-indices">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="market-indices" className="section-title">Market indices</h2>
+          <div className="flex flex-wrap gap-2">
+            <MarketChip label="NIFTY 50" open={nse?.marketOpen} loading={!ix.data && !ix.error} />
+            <MarketChip label="S&P 500" open={us?.marketOpen} loading={!ix.data && !ix.error} />
+          </div>
+        </div>
+        <div className="card scroll-thin flex snap-x divide-x divide-line overflow-x-auto">
         {ix.data
           ? ix.data.indices.map((i) => <IndexCard key={i.symbol} item={i} />)
-          : Array.from({ length: 5 }, (_, i) => <div key={i} className="card h-[104px] min-w-[170px] shrink-0 animate-pulse sm:min-w-0" aria-hidden />)}
+          : ix.error
+            ? <p className="w-full p-4 text-sm text-muted" role="status">Index quotes unavailable. <button className="font-semibold text-accent underline" onClick={ix.reload}>Retry</button></p>
+            : Array.from({ length: 5 }, (_, i) => <div key={i} className="h-[98px] min-w-[170px] flex-1 animate-pulse bg-sunk" aria-hidden />)}
+        </div>
       </motion.section>
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr] lg:gap-6">
         <motion.section variants={rise} aria-labelledby="heat-h" className="card p-5 sm:p-6">
-          <Heatmap items={wl.data?.items} />
+          {wl.error && !wl.data ? <p role="status" className="text-sm text-muted">Watchlist heatmap unavailable.</p> : <Heatmap items={wl.data?.items} />}
         </motion.section>
         <motion.section variants={rise} aria-label="Watchlist movers" className="card p-5 sm:p-6">
-          <Movers items={wl.data?.items ?? []} loading={!wl.data} />
+          {wl.error && !wl.data ? <p role="status" className="text-sm text-muted">Watchlist movers unavailable.</p> : <Movers items={wl.data?.items ?? []} loading={!wl.data} />}
         </motion.section>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr] lg:gap-6">
-        <motion.section variants={rise} className="card min-w-0 overflow-hidden">
+        <motion.section variants={rise} id="dashboard-watchlist" aria-label="Watchlist" tabIndex={-1} className="card min-w-0 scroll-mt-20 overflow-hidden">
           <Watchlist items={wl.data?.items} error={wl.error} reload={wl.reload} />
         </motion.section>
-        <motion.section variants={rise} className="card min-w-0 overflow-hidden">
+        <motion.section variants={rise} className="card min-w-0 self-start overflow-hidden">
           <HoldingsPanel holdings={pf.data?.holdings} fund={pf.data?.funds.find((f) => f.currency === cur)} cur={cur} />
         </motion.section>
       </div>
 
       <motion.section variants={rise} aria-labelledby="tools-h">
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 id="tools-h" className="text-base font-semibold">Build and practise</h2>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
+          <h2 id="tools-h" className="section-title">Build and practise</h2>
           <span className="text-xs text-muted">Everything runs on virtual money</span>
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="card grid gap-px overflow-hidden bg-line sm:grid-cols-2">
           <Tool i={0} to="/app/scripts" icon={Code2} title="Strategy scripts" body="Write a JavaScript rule, backtest a year, then run it live." />
           <Tool i={1} to="/app/scripts/python" icon={FlaskConical} title="Python lab" body="Pandas-style backtests that run in your browser." />
           <Tool i={2} to="/app/ipo" icon={Rocket} title="IPO estimator" body="Listing-gain estimate from GMP and subscription." />
@@ -114,29 +127,15 @@ export function Home() {
 
 /* ── hero ─────────────────────────────────────────────────────────────── */
 
-function DotField() {
-  // Flat dot texture (an SVG pattern, not a gradient), faded toward the left by opacity only.
-  return (
-    <svg className="pointer-events-none absolute inset-y-0 right-0 h-full w-2/3 opacity-[0.35]" aria-hidden>
-      <defs>
-        <pattern id="hero-dots" width="18" height="18" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="1" fill="#8eabff" opacity="0.5" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#hero-dots)" />
-    </svg>
-  )
-}
-
-function DarkTabs<K extends string>({ value, onChange, options, id, label }: {
+function NoteTabs<K extends string>({ value, onChange, options, id, label }: {
   value: K; onChange: (k: K) => void; options: readonly (readonly [K, string])[]; id: string; label: string
 }) {
   return (
-    <div className="flex shrink-0 rounded-lg bg-white/[0.07] p-0.5 text-xs font-semibold" role="tablist" aria-label={label}>
+    <div className="flex shrink-0 rounded-lg bg-note-ink/10 p-0.5 text-xs font-semibold" role="tablist" aria-label={label}>
       {options.map(([k, l]) => (
         <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
-          className={`relative min-h-8 rounded-md px-3 ${value === k ? 'text-market-night' : 'text-market-mist hover:text-white'}`}>
-          {value === k && <motion.span layoutId={id} className="absolute inset-0 rounded-md bg-white" transition={{ duration: DUR.standard, ease: EASE }} />}
+          className={`relative min-h-8 rounded-md px-3 ${value === k ? 'text-note' : 'text-note-ink hover:bg-note-ink/10'}`}>
+          {value === k && <motion.span layoutId={id} className="absolute inset-0 rounded-md bg-note-ink" transition={{ duration: DUR.standard, ease: EASE }} />}
           <span className="relative">{l}</span>
         </button>
       ))}
@@ -158,49 +157,50 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
   const points = ch.data ? ch.data.bars.filter((x) => Number.isFinite(x.close)).map((x) => ({ time: x.time, close: x.close })) : (ch.error ? [] : null)
   const rangeChg = range === '1D' && bench?.quote
     ? bench.quote.changePct
-    : points && points.length > 1 ? ((points[points.length - 1].close - points[0].close) / points[0].close) * 100 : 0
+    : points && points.length > 1 && points[0].close > 0 ? ((points[points.length - 1].close - points[0].close) / points[0].close) * 100 : null
   const tfmt = (t: number) => new Intl.DateTimeFormat('en-IN', range === '1D'
     ? { hour: 'numeric', minute: '2-digit', timeZone: b.tz }
     : { day: 'numeric', month: 'short', year: range === '1Y' ? '2-digit' : undefined, timeZone: b.tz }).format(t * 1000)
   const pfmt = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 2 })
-  const pill = (v: number) => v > 0 ? 'bg-[#3ddc97]/15 text-[#5fe6aa]' : v < 0 ? 'bg-[#ff8a8a]/15 text-[#ff9d9d]' : 'bg-white/10 text-market-mist'
+  const pill = (v: number) => `bg-note-ink/7 ${v > 0 ? 'text-note-up' : v < 0 ? 'text-note-down' : 'text-note-ink'}`
 
   return (
-    <section aria-label="Portfolio" className="relative overflow-hidden rounded-[22px] bg-market-night text-white">
-      <DotField />
-      <div className="relative grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <div className="flex flex-col p-6 sm:p-8">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-market-mist">Account value</p>
-            <DarkTabs id="hero-cur" label="Market" value={cur} onChange={setCur} options={[['INR', 'India ₹'], ['USD', 'US $']] as const} />
+    <section aria-label="Portfolio" className="account-note">
+      <div className="relative grid grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
+        <div className="relative flex min-w-0 flex-col overflow-hidden p-6 sm:p-8">
+          <Rosette className="account-note-rosette" />
+          <div className="relative flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-note-soft">Account value</p>
+            <NoteTabs id="hero-cur" label="Market" value={cur} onChange={setCur} options={[['INR', 'India ₹'], ['USD', 'US $']] as const} />
           </div>
 
           {!f ? (
-            <div className="py-8 text-sm text-market-mist" role="status">
-              {error ? <>Balances unavailable. <button onClick={retry} className="font-semibold text-white underline">Retry</button></> : <span className="block h-14 w-72 max-w-full animate-pulse rounded-xl bg-white/10" />}
+            <div className="relative py-8 text-sm text-note-soft" role="status">
+              {error ? <>Balances unavailable. <button onClick={retry} className="font-semibold text-note-ink underline">Retry</button></> : <span className="block h-14 w-72 max-w-full animate-pulse rounded-lg bg-note-ink/10" />}
             </div>
           ) : (
             <AnimatePresence mode="wait">
-              <motion.div key={cur} className="flex flex-1 flex-col"
+              <motion.div key={cur} className="relative flex flex-1 flex-col"
                 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: DUR.standard, ease: EASE } }} exit={{ opacity: 0, transition: { duration: DUR.quick } }}>
-                <p className="num font-display mt-3 text-[clamp(2.4rem,5.5vw,3.6rem)] font-semibold leading-none">{fmt(f.netWorth, cur)}</p>
+                <p className="num font-display mt-3 text-[clamp(1.6rem,max(min(10vw,2.1rem),4.6vw),3.5rem)] leading-none wrap-anywhere">{fmt(f.netWorth, cur)}</p>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
                   <span className={`num rounded-full px-2.5 py-1 font-semibold ${pill(f.totalPnl)}`}>{fmtSigned(f.totalPnl, cur)} · {pct(overallPct)}</span>
-                  <span className="text-market-mist">all time</span>
-                  <span className={`num ml-2 rounded-full px-2.5 py-1 font-semibold ${pill(f.dayChange)}`}>{fmtSigned(f.dayChange, cur)}</span>
-                  <span className="text-market-mist">today</span>
+                  <span className="text-note-soft">all time</span>
+                  <span className={`num rounded-full sm:ml-2 px-2.5 py-1 font-semibold ${pill(f.dayChange)}`}>{fmtSigned(f.dayChange, cur)}</span>
+                  <span className="text-note-soft">today</span>
                 </div>
 
-                <div className="mt-auto pt-8">
-                  <div className="flex justify-between text-xs text-market-mist">
-                    <span>Invested <span className="num font-semibold text-white">{investedShare.toFixed(0)}%</span></span>
-                    <span>Cash <span className="num font-semibold text-white">{(100 - investedShare).toFixed(0)}%</span></span>
+                <div className="@container mt-auto pt-8">
+                  <div className="flex justify-between text-sm text-note-soft">
+                    <span>Invested <span className="num font-semibold text-note-ink">{investedShare.toFixed(0)}%</span></span>
+                    <span>Cash <span className="num font-semibold text-note-ink">{(100 - investedShare).toFixed(0)}%</span></span>
                   </div>
                   <div className="mt-2 flex h-2 gap-1" role="img" aria-label={`${investedShare.toFixed(0)} percent invested`}>
-                    <motion.span className="h-full rounded-full bg-[#8eabff]" initial={{ width: 0 }} animate={{ width: `${investedShare}%` }} transition={{ duration: DUR.slow, ease: EASE }} />
-                    <span className="h-full flex-1 rounded-full bg-white/10" />
+                    <motion.span className="h-full rounded-full bg-note-ink" initial={{ width: 0 }} animate={{ width: `${investedShare}%` }} transition={{ duration: DUR.slow, ease: EASE }} />
+                    <span className="h-full flex-1 rounded-full bg-note-ink/15" />
                   </div>
-                  <dl className="mt-5 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-white/[0.05]">
+                  {/* Full amounts need about 30rem to fit side by side. In a narrower card, each gets its own row. */}
+                  <dl className="mt-5 grid divide-y divide-note-line rounded-lg border border-note-line bg-note @min-[30rem]:grid-cols-3 @min-[30rem]:divide-x @min-[30rem]:divide-y-0">
                     <HeroStat label="Cash" value={fmt(f.cash, cur, 0)} />
                     <HeroStat label="Invested" value={fmt(f.invested, cur, 0)} />
                     <HeroStat label={positions === 1 ? '1 position' : `${positions} positions`} value={fmt(f.current, cur, 0)} />
@@ -211,23 +211,25 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
           )}
         </div>
 
-        <div className="border-t border-white/10 p-6 sm:p-8 lg:border-t-0 lg:border-l">
+        <div className="min-w-0 border-t border-note-line bg-note p-6 sm:p-8 lg:border-t-0 lg:border-l">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold tracking-wide text-market-mist">Benchmark · {b.label}</p>
+              <p className="text-sm font-semibold text-note-soft">{b.label} benchmark</p>
               <p className="mt-1 flex items-baseline gap-2">
                 <span className="num text-2xl font-bold">{bench?.quote ? pfmt(bench.quote.price) : '—'}</span>
-                <span className={`num text-sm font-semibold ${rangeChg >= 0 ? 'text-[#5fe6aa]' : 'text-[#ff9d9d]'}`}>{pct(rangeChg)} <span className="font-normal text-market-mist">{range === '1D' ? 'today' : range}</span></span>
+                {rangeChg !== null && <span className={`num text-sm font-semibold ${rangeChg >= 0 ? 'text-note-up' : 'text-note-down'}`}>{pct(rangeChg)} <span className="font-normal text-note-soft">{range === '1D' ? 'today' : range}</span></span>}
               </p>
             </div>
-            <DarkTabs id="hero-range" label="Chart range" value={range} onChange={setRange} options={RANGES.map((r) => [r, r] as const)} />
+            <NoteTabs id="hero-range" label="Chart range" value={range} onChange={setRange} options={RANGES.map((r) => [r, r] as const)} />
           </div>
           <div className="mt-6">
-            <AreaChart points={points} up={rangeChg >= 0} tone="dark" height={210} label={b.label} format={pfmt} timeFormat={tfmt} />
+            {points && points.length < 2
+              ? <p className="grid h-[210px] place-items-center rounded-lg bg-note-ink/7 text-sm text-note-soft" role="status">Benchmark chart unavailable for this range.</p>
+              : <AreaChart points={points} up={(rangeChg ?? 0) >= 0} tone="note" height={210} label={b.label} format={pfmt} timeFormat={tfmt} />}
           </div>
-          <div className="mt-3 flex items-center justify-between text-xs text-market-mist">
-            <span>{points && points.length > 1 ? tfmt(points[0].time) : ''}</span>
-            <Link to={`/app/stock/${encodeURIComponent(b.symbol)}`} className="inline-flex min-h-8 items-center gap-1 font-semibold text-white hover:underline">
+          <div className="mt-3 flex items-center justify-between text-sm text-note-soft">
+            <span className="num">{points && points.length > 1 ? tfmt(points[0].time) : ''}</span>
+            <Link to={`/app/stock/${encodeURIComponent(b.symbol)}`} className="inline-flex min-h-8 items-center gap-1 font-semibold text-note-ink hover:underline">
               Open full chart <ArrowUpRight size={13} aria-hidden />
             </Link>
           </div>
@@ -239,20 +241,20 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
 
 function HeroStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 px-3 py-3 sm:px-4">
-      <dt className="truncate text-[11px] text-market-mist">{label}</dt>
-      <dd className="num mt-0.5 truncate text-sm font-bold sm:text-base">{value}</dd>
+    <div className="flex min-w-0 items-baseline justify-between gap-3 px-4 py-2.5 @min-[30rem]:block @min-[30rem]:py-3">
+      <dt className="text-sm text-note-soft">{label}</dt>
+      <dd className="num min-w-0 text-right text-base font-bold wrap-anywhere @min-[30rem]:mt-0.5 @min-[30rem]:text-left">{value}</dd>
     </div>
   )
 }
 
 /* ── market strip ─────────────────────────────────────────────────────── */
 
-function MarketChip({ label, open }: { label: string; open: boolean | undefined }) {
-  if (open === undefined) return <span className="inline-flex h-8 w-28 animate-pulse rounded-full bg-sunk" aria-hidden />
+function MarketChip({ label, open, loading }: { label: string; open: boolean | undefined; loading: boolean }) {
+  if (loading) return <span className="inline-flex h-8 w-28 animate-pulse rounded-full bg-sunk" aria-hidden />
   return (
     <span className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${open ? 'border-accent/30 bg-accent-soft text-accent' : 'border-line bg-panel text-muted'}`}>
-      {label} <span className="font-normal">{open ? 'trading now' : 'closed'}</span>
+      {label} <span className="font-normal">{open === undefined ? 'unavailable' : open ? 'open' : 'closed'}</span>
     </span>
   )
 }
@@ -261,9 +263,9 @@ function IndexCard({ item }: { item: IndexItem }) {
   const q = item.quote
   return (
     <Link to={`/app/stock/${encodeURIComponent(item.symbol)}`}
-      className="card group min-w-[170px] shrink-0 snap-start p-4 transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-muted sm:min-w-0">
+      className="group min-w-[170px] flex-1 snap-start p-4 -outline-offset-2 transition-colors hover:bg-sunk">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-semibold tracking-wide text-muted">{item.label}</p>
+        <p className="text-sm font-medium text-muted">{item.label}</p>
         <ArrowUpRight size={14} className="text-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
       </div>
       {q ? (
@@ -301,8 +303,8 @@ function Heatmap({ items }: { items?: WatchItem[] }) {
   const tiles = (items ?? []).filter((i) => i.quote).sort((a, b) => b.quote!.changePct - a.quote!.changePct)
   return (
     <>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="heat-h" className="text-base font-semibold">Watchlist heatmap</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 id="heat-h" className="section-title">Watchlist heatmap</h2>
         <span className="text-xs text-muted">Colour strength = size of today's move</span>
       </div>
       {!items ? (
@@ -311,17 +313,16 @@ function Heatmap({ items }: { items?: WatchItem[] }) {
         <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
           {tiles.map((w, i) => {
             const c = w.quote!.changePct
-            const strength = Math.round(14 + Math.min(1, Math.abs(c) / 4) * 72)
-            const strong = strength > 48
+            const strength = Math.round(8 + Math.min(1, Math.abs(c) / 4) * 36)
             return (
               <motion.li key={w.symbol} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1, transition: { delay: i * 0.03, duration: DUR.standard, ease: EASE } }}>
                 <Link to={`/app/stock/${encodeURIComponent(w.symbol)}`}
-                  className={`flex h-[84px] flex-col justify-between rounded-xl p-3 transition-transform duration-200 hover:-translate-y-0.5 ${strong ? 'text-white' : 'text-ink'}`}
+                  className={`flex h-[84px] flex-col justify-between rounded-md p-3 text-ink hover:outline-2 hover:-outline-offset-2 hover:outline-ink`}
                   style={{ background: `color-mix(in srgb, var(${c >= 0 ? '--up' : '--down'}) ${strength}%, var(--panel))` }}>
-                  <span className="truncate text-sm font-bold">{ticker(w.symbol)}</span>
+                  <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold"><SymbolAvatar symbol={w.symbol} size={20} /><span className="truncate">{ticker(w.symbol)}</span></span>
                   <span>
                     <span className="num block text-base font-bold leading-tight">{pct(c)}</span>
-                    <span className={`num block truncate text-[11px] ${strong ? 'text-white/80' : 'text-muted'}`}>{fmt(w.quote!.price, w.quote!.currency)}</span>
+                    <span className={`num block truncate text-xs`}>{fmt(w.quote!.price, w.quote!.currency)}</span>
                   </span>
                 </Link>
               </motion.li>
@@ -329,7 +330,7 @@ function Heatmap({ items }: { items?: WatchItem[] }) {
           })}
         </ul>
       ) : (
-        <p className="mt-4 rounded-xl bg-sunk px-4 py-10 text-center text-sm text-muted">Add stocks to your watchlist to see the heatmap.</p>
+        <p className="mt-4 rounded-lg bg-sunk px-4 py-10 text-center text-sm text-muted">Add stocks to your watchlist to see the heatmap.</p>
       )}
     </>
   )
@@ -348,7 +349,7 @@ function Movers({ items, loading }: { items: WatchItem[]; loading: boolean }) {
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">Top movers</h2>
+        <h2 className="section-title">Top movers</h2>
         <Tabs id="movers-tab" label="Movers" value={side} onChange={setSide} options={[['up', 'Gainers'], ['down', 'Losers']] as const} />
       </div>
       <ul className="mt-4 space-y-1">
@@ -375,7 +376,7 @@ function Movers({ items, loading }: { items: WatchItem[]; loading: boolean }) {
           )
         })}
         {!loading && !list.length && (
-          <li className="rounded-xl bg-sunk px-4 py-8 text-center text-sm text-muted">
+          <li className="rounded-lg bg-sunk px-4 py-8 text-center text-sm text-muted">
             {items.length ? `No ${side === 'up' ? 'gainers' : 'losers'} in your watchlist today.` : 'Add stocks to your watchlist to see movers.'}
           </li>
         )}
@@ -395,7 +396,7 @@ function Watchlist({ items, error, reload }: { items?: WatchItem[]; error: strin
     <>
       <header className="flex items-center justify-between px-5 pt-5 pb-2">
         <div className="flex items-center gap-2">
-          <h2 className="text-base font-semibold">Watchlist</h2>
+          <h2 className="section-title">Watchlist</h2>
           {items && <span className="num rounded-full bg-sunk px-2 py-0.5 text-xs font-semibold text-muted">{items.length}</span>}
         </div>
         <button onClick={() => setAdding((a) => !a)} aria-expanded={adding}
@@ -435,7 +436,7 @@ function Watchlist({ items, error, reload }: { items?: WatchItem[]; error: strin
             </button>
           </li>
         ))}
-        {items && !items.length && <li className="mx-3 mb-3 rounded-xl bg-sunk px-4 py-8 text-center text-sm text-muted">Add a stock to track its price here.</li>}
+        {items && !items.length && <li className="mx-3 mb-3 rounded-lg bg-sunk px-4 py-8 text-center text-sm text-muted">Add a stock to track its price here.</li>}
         {!items && (error
           ? <li className="px-3 py-6 text-sm text-muted">Watchlist unavailable. <button onClick={reload} className="font-semibold text-accent underline">Retry</button></li>
           : Array.from({ length: 4 }, (_, i) => <li key={i} className="mx-3 my-2 h-11 animate-pulse rounded-lg bg-sunk" aria-hidden />))}
@@ -479,13 +480,13 @@ function HoldingsPanel({ holdings, fund, cur }: { holdings?: Holding[]; fund?: F
   return (
     <>
       <header className="flex items-center justify-between px-5 pt-5 pb-2">
-        <h2 className="text-base font-semibold">Holdings</h2>
+        <h2 className="section-title">Holdings</h2>
         <Link to="/app/holdings" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-sm font-semibold text-accent hover:bg-accent-soft">
           See all <ArrowRight size={14} aria-hidden />
         </Link>
       </header>
       {mine.length > 0 && (
-        <div className="mx-5 mb-2 flex items-center gap-5 rounded-2xl bg-sunk p-4">
+        <div className="mx-5 mb-2 flex items-center gap-5 rounded-lg bg-sunk p-4">
           <div className="relative shrink-0">
             <Donut parts={parts} />
             <span className="absolute inset-0 grid place-items-center text-center">
@@ -523,28 +524,16 @@ function HoldingsPanel({ holdings, fund, cur }: { holdings?: Holding[]; fund?: F
           ))}
         </ul>
       ) : holdings ? (
-        <div className="mx-5 mb-5 rounded-2xl bg-sunk px-5 py-9 text-center">
-          <EmptyBars />
+        <div className="mx-5 mb-5 rounded-lg bg-sunk px-5 py-9 text-center">
+          <Rosette className="mx-auto size-20 text-note-line" />
           <p className="mt-4 text-sm font-semibold">No positions yet</p>
           <p className="mx-auto mt-1 max-w-64 text-xs text-muted">Buy any stock with virtual money. It shows up here once the order fills.</p>
-          <button onClick={focusSearch} className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:opacity-90">
+          <button onClick={focusSearch} className="mt-5 inline-flex min-h-10 items-center gap-2 main-action rounded-lg px-4 text-sm font-semibold">
             <Search size={15} aria-hidden /> Find a stock
           </button>
         </div>
       ) : <div className="mx-5 mb-5 h-40 animate-pulse rounded-xl bg-sunk" aria-hidden />}
     </>
-  )
-}
-
-function EmptyBars() {
-  const bars = [14, 22, 18, 30, 26, 38, 34]
-  return (
-    <svg width="96" height="48" viewBox="0 0 96 48" aria-hidden className="mx-auto text-accent">
-      {bars.map((h, i) => (
-        <motion.rect key={i} x={i * 13 + 2} width="9" rx="2" fill="currentColor" opacity={0.2 + i * 0.1}
-          initial={{ height: 0, y: 48 }} animate={{ height: h, y: 48 - h }} transition={{ duration: DUR.slow, ease: EASE, delay: 0.2 + i * 0.05 }} />
-      ))}
-    </svg>
   )
 }
 
@@ -554,12 +543,13 @@ function Tool({ i, to, icon: Icon, title, body }: { i: number; to: string; icon:
   const dark = useIsDark()
   const [bg, fg] = tileColor(i, dark)
   return (
-    <Link to={to} className="card group relative flex flex-col overflow-hidden p-4 transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-muted sm:p-5">
-      <span className="grid size-11 place-items-center rounded-xl" style={{ background: bg, color: fg }}><Icon size={20} aria-hidden /></span>
-      <span className="mt-4 flex items-center gap-1 text-sm font-semibold">{title}
-        <ArrowRight size={14} className="-translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" aria-hidden />
+    <Link to={to} className="group flex items-center gap-4 bg-panel p-4 -outline-offset-2 transition-colors hover:bg-sunk sm:p-5">
+      <span className="grid size-11 shrink-0 place-items-center rounded-lg" style={{ background: bg, color: fg }}><Icon size={20} aria-hidden /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-sm text-muted">{body}</span>
       </span>
-      <span className="mt-1 text-xs leading-relaxed text-muted">{body}</span>
+      <ArrowRight size={16} className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
     </Link>
   )
 }

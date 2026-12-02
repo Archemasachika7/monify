@@ -5,6 +5,7 @@ import '../../desk.css'
 import { Brand } from '../../components/Brand'
 import { Monitor, TurnoverMap, type NseFeed } from '../../components/desk/MarketPanels'
 import { CorrPanel, OptionPanel, PairPanel, ScenarioPanel, TailPanel, VolPanel } from '../../components/desk/QuantPanels'
+import { SymbolAvatar } from '../../components/app/Spark'
 import { PriceChart, Snapshot } from '../../components/desk/SecurityPanels'
 import { Change, Empty } from '../../components/desk/ui'
 import { api, type SearchResult } from '../../lib/api'
@@ -341,7 +342,7 @@ function Watchlist({ active, onPick }: { active: string; onPick: (symbol: string
         {data?.items.map(({ symbol, name, quote }) => (
           <li key={symbol}>
             <button type="button" title={name} aria-pressed={symbol === active} onClick={() => onPick(symbol)}>
-              <b>{short(symbol)}</b>
+              <b><SymbolAvatar symbol={symbol} size={20} /> {short(symbol)}</b>
               <span>{quote ? plain.format(quote.price) : '—'}</span>
               <small><Change value={quote?.changePct ?? null} /></small>
             </button>

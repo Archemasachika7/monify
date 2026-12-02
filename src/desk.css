@@ -1,11 +1,11 @@
-/* The Desk: a full-screen workspace that stays dark in both themes.
-   Amber marks focus. Chart series colours were checked for colour-blind separation on --panel. */
+/* The Desk: a full-screen workspace that stays dark in both themes. It is stone in light theme and dollar green at night.
+   Lime marks focus. Chart series colours were checked for colour-blind separation on --panel. */
 .desk {
-  --bg: #060d19; --panel: #0c1626; --sunk: #111e33; --ink: #e8eef8; --muted: #93a4be; --line: #24354f; --grid: #18263d;
-  --up: #35c493; --down: #ff8085; --warn: #f0b849; --focus: #f6b73c;
+  --bg: #141713; --panel: #1b1f1a; --sunk: #262b24; --ink: #f2f3e8; --muted: #b0b6a6; --line: #434a3f; --grid: #2d322a;
+  --up: #35c493; --down: #ff8085; --warn: #f0b849; --focus: #dfe650;
   --series-1: #4f8ff7; --series-2: #d97706; --series-3: #1fa97f;
-  --up-fill: #1f8f69; --down-fill: #c24b55; --neutral-fill: #52627c; --neutral-cell: #162238;
-  --heat-0: #2b384e; --heat-up-1: #1c463d; --heat-up-2: #17604c; --heat-up-3: #14795b;
+  --up-fill: #1f8f69; --down-fill: #c24b55; --neutral-fill: #5d6557; --neutral-cell: #262d24;
+  --heat-0: #374034; --heat-up-1: #1c463d; --heat-up-2: #17604c; --heat-up-3: #14795b;
   --heat-down-1: #55303a; --heat-down-2: #7e3540; --heat-down-3: #a83c48;
   color-scheme: dark;
   display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
@@ -13,6 +13,7 @@
   font: 400 14px/1.35 "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
+[data-theme="dark"] .desk { --bg: #08120d; --panel: #0e1c15; --sunk: #162a1f; --ink: #eff5e6; --muted: #a3b6a6; --line: #2d4b3b; --grid: #1c3327; --neutral-cell: #1a2f24; }
 .desk :focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 3px; }
 .desk button, .desk input, .desk select { font: inherit; color: inherit; }
 .desk button { cursor: pointer; }
@@ -55,13 +56,14 @@
 
 /* ── workspace ── */
 .desk-main { display: flex; flex: 1; min-height: 0; }
-.desk-watch { flex: none; width: 176px; overflow-y: auto; border-right: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.desk-watch { flex: none; width: 200px; overflow-y: auto; border-right: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .desk-watch h2 { padding: 10px 14px 6px; }
 .desk-watch p { padding: 4px 14px; color: var(--muted); }
 .desk-watch button { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; width: 100%; padding: 6px 14px; text-align: left; }
 .desk-watch button:hover { background: var(--panel); }
 .desk-watch button[aria-pressed="true"] { background: var(--line); }
-.desk-watch b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.desk-watch b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.desk-watch .symbol-avatar { display: inline-grid; margin-right: 4px; vertical-align: -5px; }
 .desk-watch small { grid-column: 1 / -1; font-size: 12px; text-align: right; }
 .desk-work { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .desk-tabs { display: none; }
@@ -139,7 +141,7 @@
 .desk-clock { display: flex; gap: 16px; margin-left: auto; }
 .desk-clock b { font-weight: 500; color: var(--ink); }
 .desk-help { width: min(760px, calc(100vw - 24px)); max-height: min(86dvh, 820px); margin: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }
-.desk-help::backdrop { background: rgb(3 7 14 / 0.75); }
+.desk-help::backdrop { background: rgb(8 12 8 / 0.75); }
 .desk-help > div { display: grid; gap: 12px; padding: 20px; }
 .desk-help header { display: flex; align-items: center; justify-content: space-between; }
 .desk .desk-help header h2 { font-size: 22px; }

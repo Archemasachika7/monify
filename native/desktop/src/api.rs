@@ -36,9 +36,23 @@ impl ApiError {
             status,
         }
     }
+
+    pub fn order_outcome_unknown(&self) -> bool {
+        self.status
+            .is_none_or(|status| status >= 500 || status == 408)
+    }
 }
 
 pub type Reply<T> = Result<T, ApiError>;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Health {
+    ok: bool,
+    db: String,
+    #[serde(default)]
+    order_request_ids: bool,
+}
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct User {
@@ -124,6 +138,22 @@ pub struct Ticket {
     pub qty: u32,
     /// A market order has no limit price.
     pub limit: Option<f64>,
+}
+
+pub fn order_request_id() -> Result<String, getrandom::Error> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes)?;
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let value = u128::from_be_bytes(bytes);
+    Ok(format!(
+        "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
+        value >> 96,
+        (value >> 80) & 0xffff,
+        (value >> 64) & 0xffff,
+        (value >> 48) & 0xffff,
+        value & 0xffff_ffff_ffff,
+    ))
 }
 
 pub struct Chart {
@@ -283,13 +313,12 @@ impl Client {
 
     /// Checks that Monify is answering, not just that some program is using the port.
     pub fn health(&self) -> Reply<()> {
-        #[derive(Deserialize)]
-        struct Health {
-            ok: bool,
-            db: String,
-        }
+        self.health_status().map(|_| ())
+    }
+
+    fn health_status(&self) -> Reply<Health> {
         match self.get::<Health>("/health", &[]) {
-            Ok(health) if health.ok && !health.db.is_empty() => Ok(()),
+            Ok(health) if health.ok && !health.db.is_empty() => Ok(health),
             Ok(_) => Err(ApiError::new(
                 "Another program is using Monify's port.",
                 None,
@@ -316,10 +345,21 @@ impl Client {
     }
 
     /// Logs in. The second value is a warning if Windows could not save the login.
-    pub fn log_in(&self, email: &str, password: &str) -> Reply<(User, Option<String>)> {
+    pub fn log_in(
+        &self,
+        email: &str,
+        password: &str,
+        name: Option<String>,
+    ) -> Reply<(User, Option<String>)> {
         self.health()?;
-        let url = format!("{}/api/auth/login", self.server);
-        let data = json!({ "email": email, "password": password });
+        let (route, data) = match name {
+            Some(name) => (
+                "signup",
+                json!({ "name": name, "email": email, "password": password }),
+            ),
+            None => ("login", json!({ "email": email, "password": password })),
+        };
+        let url = format!("{}/api/auth/{route}", self.server);
         let response = self
             .agent
             .post(url)
@@ -409,8 +449,24 @@ impl Client {
         })
     }
 
-    /// Places one demo order. It is never sent again automatically, because that could place it twice.
-    pub fn place(&self, ticket: &Ticket) -> Reply<Order> {
+    pub fn watch(&self, symbol: &str, add: bool) -> Reply<()> {
+        self.health()?;
+        if add {
+            self.private::<Value>("/watchlist", Some(&json!({ "symbol": symbol })), false)?;
+        } else {
+            self.private::<Value>(&format!("/watchlist/{symbol}"), None, true)?;
+        }
+        Ok(())
+    }
+
+    /// Sends the exact order that the user confirmed.
+    pub fn place(&self, ticket: &Ticket, request_id: &str) -> Reply<Order> {
+        if !self.health_status()?.order_request_ids {
+            return Err(ApiError::new(
+                "Update the Monify server before placing demo orders from this version.",
+                Some(426),
+            ));
+        }
         #[derive(Deserialize)]
         struct Placed {
             order: Order,
@@ -422,18 +478,10 @@ impl Client {
             "qty": ticket.qty,
             "limitPrice": ticket.limit,
             "source": "manual",
+            "clientId": request_id,
         });
-        match self.private::<Placed>("/orders", Some(&data), false) {
-            Ok(placed) => Ok(placed.order),
-            Err(error) if error.status.is_none_or(|status| status >= 500) => Err(ApiError::new(
-                format!(
-                    "{} The order may still have been placed. Check your orders before trying again.",
-                    error.message
-                ),
-                error.status,
-            )),
-            Err(error) => Err(error),
-        }
+        self.private::<Placed>("/orders", Some(&data), false)
+            .map(|placed| placed.order)
     }
 
     pub fn cancel(&self, id: i64) -> Reply<()> {
@@ -445,6 +493,27 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn order_request_ids_are_distinct_version_four_uuids() {
+        let id = order_request_id().unwrap();
+        assert_ne!(id, order_request_id().unwrap());
+        assert_eq!(
+            id.split('-').map(str::len).collect::<Vec<_>>(),
+            [8, 4, 4, 4, 12]
+        );
+        assert_eq!(id.as_bytes()[14], b'4');
+        assert!(b"89ab".contains(&id.as_bytes()[19]));
+    }
+
+    #[test]
+    fn older_servers_do_not_advertise_order_retries() {
+        let old: Health = serde_json::from_str(r#"{"ok":true,"db":"pglite"}"#).unwrap();
+        let new: Health =
+            serde_json::from_str(r#"{"ok":true,"db":"pglite","orderRequestIds":true}"#).unwrap();
+        assert!(!old.order_request_ids);
+        assert!(new.order_request_ids);
+    }
 
     #[test]
     fn only_this_pc_is_allowed() {

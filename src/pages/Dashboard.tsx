@@ -118,7 +118,7 @@ function StockView({ r, demo }: { r: Report; demo: boolean }) {
           <header className="flex flex-wrap items-start gap-x-6 gap-y-3 px-4 pt-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight">{r.symbol}</h1>
+                <h2 className="text-xl font-bold tracking-tight">{r.symbol}</h2>
                 <span className="rounded border border-line px-1.5 py-px text-[10px] font-semibold text-muted">{exchange(r)}</span>
                 {demo && <span className="rounded bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent">DEMO</span>}
               </div>

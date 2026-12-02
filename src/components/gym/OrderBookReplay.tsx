@@ -10,7 +10,7 @@ const preciseUsd = new Intl.NumberFormat('en-US', { style: 'currency', currency:
 const money = (cents: number) => usd.format(cents / 100)
 const controls = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-semibold disabled:opacity-40'
 const neutral = controls + ' border-line hover:bg-sunk'
-const primary = controls + ' border-transparent bg-accent text-on-accent hover:opacity-90'
+const primary = controls + ' border-transparent main-action'
 const scenarios = Object.keys(REPLAY_CASES) as ReplayCase[]
 
 export function OrderBookReplay() {
@@ -52,9 +52,8 @@ export function OrderBookReplay() {
       <section aria-label="Replay settings" className="overflow-hidden rounded-xl bg-market-night text-white">
         <div className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-6">
           <div>
-            <p className="font-mono text-xs uppercase tracking-wider text-market-mist">Simulated market · Price–time priority</p>
-            <h2 className="mt-2 font-display text-2xl font-semibold sm:text-3xl">Cross now or wait in line?</h2>
-            <p className="mt-2 max-w-xl text-sm text-market-mist">Join the best quote. At the deadline, any shares still waiting execute at the available prices.</p>
+            <h2 className="font-display text-2xl sm:text-3xl">Cross now or wait in line?</h2>
+            <p className="mt-2 max-w-xl text-sm text-market-mist">Simulated market with price–time priority. Join the best quote. At the deadline, any shares still waiting execute at the available prices.</p>
           </div>
           {started && <button type="button" onClick={() => seek(-1)} className={controls + ' border-white/25 hover:bg-white/10'}><RotateCcw size={14} aria-hidden /> Reset replay</button>}
         </div>

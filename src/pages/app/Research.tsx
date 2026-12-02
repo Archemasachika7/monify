@@ -56,7 +56,7 @@ export function Research() {
     <motion.div variants={stagger(3, 0.06)} initial="hidden" animate="show" className="space-y-4">
       <motion.header variants={rise} className="rounded-xl border border-line bg-panel p-5 sm:p-7">
         <Link to="/app/gym" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent"><ArrowLeft size={16} /> Quant Gym</Link>
-        <h1 className="font-display text-3xl font-semibold sm:text-4xl">HFT research</h1>
+        <h1 className="page-title">HFT research</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">Read source-linked reports on high-frequency and proprietary trading firms. Filter findings by firm or type of evidence.</p>
       </motion.header>
 

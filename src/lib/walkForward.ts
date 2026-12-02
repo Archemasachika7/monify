@@ -6,7 +6,8 @@ type Simulation = { equity: number; invested: 0 | 1; switches: number; cost: num
 
 const TRAIN = 126
 const TEST = 42
-const WARMUP = 100
+// The first decision uses the bar before training starts, and 100-day momentum looks 100 bars further back.
+const WARMUP = 101
 const starting = (): Simulation => ({ equity: 100, invested: 0, switches: 0, cost: 0 })
 
 export const RULE_LABELS: Record<RuleFamily, string> = {

@@ -55,7 +55,7 @@ export function Gym() {
       <motion.div variants={stagger(2, 0.06)} initial="hidden" animate="show" className="space-y-4">
         <motion.div variants={rise}>
           <Link to="/app/gym" className="flex w-fit items-center gap-1 text-sm font-semibold text-accent"><ArrowLeft size={14} />Quant Gym</Link>
-          <h1 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">{d.title}</h1>
+          <h1 className="page-title mt-2">{d.title}</h1>
           <p className="text-sm text-muted">Trains: {d.trains}</p>
         </motion.div>
         <motion.div variants={rise}><El /></motion.div>
@@ -67,9 +67,9 @@ export function Gym() {
   return (
     <motion.div variants={stagger(3, 0.05)} initial="hidden" animate="show" className="mx-auto max-w-5xl space-y-6 sm:space-y-8">
       <motion.header variants={rise} className="flex flex-wrap items-end justify-between gap-4 pt-2 sm:pt-4">
-        <div><h1 className="font-display text-4xl font-semibold sm:text-5xl">Quant Gym</h1>
+        <div><h1 className="page-title">Quant Gym</h1>
         <p className="mt-2 max-w-xl text-sm text-muted">Seven drills for quantitative trading, from interview puzzles to order execution.</p></div>
-        <Link to="/app/gym/order-book" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-accent px-3 text-sm font-semibold text-on-accent hover:opacity-90">Replay an order book <ArrowRight size={16} aria-hidden /></Link>
+        <Link to="/app/gym/order-book" className="inline-flex min-h-11 items-center gap-2 rounded-md main-action px-3 text-sm font-semibold">Replay an order book <ArrowRight size={16} aria-hidden /></Link>
       </motion.header>
 
       <motion.ul variants={rise} className="divide-y divide-line border-y border-line">

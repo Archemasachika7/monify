@@ -87,7 +87,7 @@ export async function comparePair(first: string, second: string) {
 export async function backtestRule(value: string, family: RuleFamily, costBps: number) {
   const history = await load(value)
   const result = walkForward(history.bars, family, costBps)
-  if (!result) throw new ResearchError('This test needs at least 246 completed sessions.')
+  if (!result) throw new ResearchError('This test needs at least 247 completed sessions.')
   return tidy({
     ...period(history), family, costBpsPerTrade: costBps,
     units: 'Returns, volatility and drawdowns are fractions: 0.12 means 12%.',

@@ -52,7 +52,7 @@ export function Kelly() {
             <span className="num w-12 text-right text-sm font-bold">{pct}%</span>
           </label>
           <button onClick={() => setPct(20)} className="rounded-md border border-line px-3 py-1.5 text-sm font-semibold hover:bg-sunk">Set to Kelly (20%)</button>
-          <button onClick={() => setSeed(newSeed())} className="rounded-md bg-accent px-4 py-2 text-sm font-bold text-white">Flip a new 100</button>
+          <button onClick={() => setSeed(newSeed())} className="rounded-md main-action px-4 py-2 text-sm font-bold">Flip a new 100</button>
         </div>
         <p className="num mt-3 text-xs text-muted">This run: {heads} heads, {FLIPS - heads} tails. The vertical scale is logarithmic, so equal steps are equal percentage changes.</p>
         <div className="mt-2">

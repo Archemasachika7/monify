@@ -66,15 +66,15 @@ export function LiveSpark({ symbol, up, ...rest }: { symbol: string; up?: boolea
   return <Sparkline values={values} up={up} {...rest} />
 }
 
-// Flat coloured tile with the ticker's first letters, like a broker-app logo slot.
-// Colours come from a fixed palette that avoids green/red, which mean P&L.
+// Flat coloured tile with the ticker's first letters. It stays visible when there is no company logo.
+// Colours come from rupee notes and avoid green/red, which mean P&L.
 const TILE = [
-  ['#e0e7ff', '#3730a3'], ['#e0f2fe', '#075985'], ['#fef3c7', '#92400e'], ['#fae8ff', '#86198f'],
-  ['#f1f5f9', '#334155'], ['#ffedd5', '#9a3412'], ['#cffafe', '#155e75'], ['#fce7f3', '#9d174d'],
+  ['#e4dbf7', '#4b2f86'], ['#d3eaf6', '#0c5073'], ['#f5e8a2', '#594805'], ['#dddfd0', '#3b4238'],
+  ['#e9d9cb', '#5e3420'], ['#e8ecaa', '#454b0b'], ['#f3d6e6', '#7d1349'], ['#f6dfca', '#743b0f'],
 ]
 const TILE_DARK = [
-  ['#1e2547', '#a5b4fc'], ['#0c2a3d', '#7dd3fc'], ['#33270c', '#fcd34d'], ['#2e1736', '#f0abfc'],
-  ['#1f2630', '#cbd5e1'], ['#35200f', '#fdba74'], ['#0b2a33', '#67e8f9'], ['#341424', '#f9a8d4'],
+  ['#2c2347', '#cdb9f7'], ['#123648', '#8fd6f6'], ['#383008', '#f3dd6d'], ['#2c352b', '#dde2d0'],
+  ['#3a281d', '#e8c4a8'], ['#303409', '#e2e86a'], ['#401b30', '#f5b0d3'], ['#3f2913', '#f6bf8f'],
 ]
 
 // Re-render on theme flips (AppShell fires 'themechange').
@@ -103,10 +103,15 @@ export function SymbolAvatar({ symbol, size = 36 }: { symbol: string; size?: num
   const clean = symbol.replace(/^\^/, '').replace(/\.(NS|BO)$/, '')
   const dark = useIsDark()
   const [bg, fg] = tileColor(symbolHash(symbol), dark)
+  const [loaded, setLoaded] = useState('')
   return (
-    <span aria-hidden className="grid shrink-0 place-items-center rounded-lg font-bold tracking-tight"
-      style={{ width: size, height: size, background: bg, color: fg, fontSize: Math.round(size * 0.32) }}>
+    <span aria-hidden className="symbol-avatar relative grid shrink-0 place-items-center overflow-hidden font-bold tracking-tight"
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.2), background: bg, color: fg, fontSize: Math.round(size * 0.32) }}>
       {clean.slice(0, 2)}
+      {/* The server fetches the logo, so the browser never contacts the logo sites. Indices have no logo.
+          Browsers keep logos for 7 days. Raise v when a logo is hidden or replaced. */}
+      {symbol && !symbol.startsWith('^') && <img key={symbol} src={`/api/logo/${encodeURIComponent(symbol)}?v=2`} alt="" width={size} height={size}
+        loading="lazy" decoding="async" draggable={false} data-loaded={loaded === symbol} onLoad={() => setLoaded(symbol)} />}
     </span>
   )
 }

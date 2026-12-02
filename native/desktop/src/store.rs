@@ -1,5 +1,7 @@
 //! Loads data on worker threads, so the window never waits for the network.
-use crate::api::{Account, ApiError, Client, IndexItem, Order, Reply, Ticket, User};
+use crate::api::{
+    Account, ApiError, Client, IndexItem, Order, Reply, Ticket, User, order_request_id,
+};
 use eframe::egui::Context;
 use monify_engine::commands::market_of;
 use monify_engine::data::History;
@@ -53,6 +55,7 @@ enum Message {
     Account(u64, Reply<Account>),
     Ordered(u64, Reply<Order>),
     Cancelled(u64, Reply<()>),
+    WatchChanged(u64, Reply<()>),
 }
 
 type Task = Box<dyn FnOnce(&Client) -> Message + Send>;
@@ -82,6 +85,7 @@ pub struct Store {
     account_loading: bool,
     /// True while logging in or out, or sending or cancelling an order.
     pub busy: bool,
+    pending_order: Option<(Ticket, String)>,
     pub notice: Option<Notice>,
 }
 
@@ -188,6 +192,7 @@ impl Store {
             account_at: None,
             account_loading: false,
             busy: false,
+            pending_order: None,
             notice: None,
         }
     }
@@ -323,10 +328,19 @@ impl Store {
                 self.account_at = None;
                 match reply {
                     Ok(order) => {
+                        self.pending_order = None;
                         let (text, problem) = describe(&order);
                         self.tell(text, problem);
                     }
-                    Err(error) => self.action_failed(error),
+                    Err(error) if error.status == Some(426) => self.tell(error.message, true),
+                    Err(error) if error.order_outcome_unknown() => self.tell(
+                        "We could not confirm the result. Review your orders or retry the same order.",
+                        true,
+                    ),
+                    Err(error) => {
+                        self.pending_order = None;
+                        self.action_failed(error);
+                    }
                 }
             }
             Message::Cancelled(login, reply) if login == self.login => {
@@ -334,6 +348,14 @@ impl Store {
                 self.account_at = None;
                 match reply {
                     Ok(()) => self.tell("Order cancelled.", false),
+                    Err(error) => self.action_failed(error),
+                }
+            }
+            Message::WatchChanged(login, reply) if login == self.login => {
+                self.busy = false;
+                self.account_at = None;
+                match reply {
+                    Ok(()) => self.tell("Watchlist updated.", false),
                     Err(error) => self.action_failed(error),
                 }
             }
@@ -350,6 +372,7 @@ impl Store {
         self.account_error = None;
         self.account_at = None;
         self.account_loading = false;
+        self.pending_order = None;
     }
 
     fn expired(&mut self) {
@@ -441,13 +464,15 @@ impl Store {
         }
     }
 
-    pub fn log_in(&mut self, email: String, password: String) {
+    pub fn log_in(&mut self, email: String, password: String, name: Option<String>) {
         if !self.busy {
             self.leave_account();
             self.busy = true;
             self.notice = None;
             let login = self.login;
-            self.run(move |client| Message::LoggedIn(login, client.log_in(&email, &password)));
+            self.run(move |client| {
+                Message::LoggedIn(login, client.log_in(&email, &password, name))
+            });
         }
     }
 
@@ -462,10 +487,33 @@ impl Store {
 
     pub fn place(&mut self, ticket: Ticket) {
         if !self.busy && self.user.is_some() {
+            let request_id = match &self.pending_order {
+                Some((pending, id)) if pending == &ticket => id.clone(),
+                Some(_) => return,
+                None => match order_request_id() {
+                    Ok(id) => id,
+                    Err(_) => {
+                        self.tell("Could not prepare the order. Please try again.", true);
+                        return;
+                    }
+                },
+            };
+            self.pending_order = Some((ticket.clone(), request_id.clone()));
             self.busy = true;
             self.notice = None;
             let login = self.login;
-            self.run(move |client| Message::Ordered(login, client.place(&ticket)));
+            self.run(move |client| Message::Ordered(login, client.place(&ticket, &request_id)));
+        }
+    }
+
+    pub fn order_to_retry(&self) -> Option<&Ticket> {
+        self.pending_order.as_ref().map(|(ticket, _)| ticket)
+    }
+
+    pub fn dismiss_order_retry(&mut self) {
+        if !self.busy {
+            self.pending_order = None;
+            self.notice = None;
         }
     }
 
@@ -475,6 +523,14 @@ impl Store {
             self.notice = None;
             let login = self.login;
             self.run(move |client| Message::Cancelled(login, client.cancel(id)));
+        }
+    }
+
+    pub fn watch(&mut self, symbol: String, add: bool) {
+        if !self.busy && self.user.is_some() {
+            self.busy = true;
+            let login = self.login;
+            self.run(move |client| Message::WatchChanged(login, client.watch(&symbol, add)));
         }
     }
 }

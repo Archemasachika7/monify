@@ -67,6 +67,7 @@ async function req<T>(path: string, init?: RequestInit & { json?: unknown }): Pr
 }
 
 export const api = {
+  health: () => req<{ orderRequestIds?: boolean }>('/health'),
   me: () => req<{ user: User | null }>('/me'),
   signup: (b: { name: string; email: string; password: string }) => req('/auth/signup', { method: 'POST', json: b }),
   login: (b: { email: string; password: string }) => req('/auth/login', { method: 'POST', json: b }),
@@ -84,7 +85,7 @@ export const api = {
   portfolio: () => req<Portfolio>('/portfolio'),
   reset: () => req('/account/reset', { method: 'POST', json: {} }),
   orders: () => req<{ orders: Order[] }>('/orders'),
-  place: (b: { symbol: string; side: 'BUY' | 'SELL'; type: 'MARKET' | 'LIMIT'; qty: number; limitPrice?: number | null; source?: string }) =>
+  place: (b: { symbol: string; side: 'BUY' | 'SELL'; type: 'MARKET' | 'LIMIT'; qty: number; limitPrice?: number | null; source?: string; clientId?: string }) =>
     req<{ order: Order }>('/orders', { method: 'POST', json: b }),
   cancel: (id: number) => req(`/orders/${id}`, { method: 'DELETE' }),
   watchlist: () => req<{ items: WatchItem[] }>('/watchlist'),

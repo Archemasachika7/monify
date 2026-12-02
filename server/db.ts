@@ -5,14 +5,22 @@ type Row = Record<string, unknown>
 export type Query = <T = Row>(text: string, params?: unknown[]) => Promise<T[]>
 
 let q: Query
+let disconnect: () => Promise<void>
+let transaction: <T>(run: (query: Query) => Promise<T>) => Promise<T>
 
 export async function initDb(): Promise<Query> {
   const url = process.env.DATABASE_URL
   if (url) {
     const postgres = (await import('postgres')).default
     const sql = postgres(url, { max: 5, idle_timeout: 20, prepare: false })
+    disconnect = () => sql.end()
     q = async <T,>(text: string, params: unknown[] = []) =>
       (await sql.unsafe(text, params as never[])) as unknown as T[]
+    transaction = async (run) => {
+      const [result] = await sql.begin(async (tx) => [await run(async <T,>(text: string, params: unknown[] = []) =>
+        (await tx.unsafe(text, params as never[])) as unknown as T[])])
+      return result
+    }
     dbKind = 'postgres'
     console.log('[db] postgres')
   } else {
@@ -22,7 +30,10 @@ export async function initDb(): Promise<Query> {
     const dir = process.env.PGLITE_DIR ?? './.data/pglite'
     mkdirSync(dir, { recursive: true })
     const db = new PGlite(dir)
+    disconnect = () => db.close()
     q = async <T,>(text: string, params: unknown[] = []) => (await db.query(text, params)).rows as T[]
+    transaction = (run) => db.transaction((tx) => run(async <T,>(text: string, params: unknown[] = []) =>
+      (await tx.query(text, params)).rows as T[]))
     console.log('[db] pglite (local dev)')
   }
   await migrate()
@@ -30,7 +41,15 @@ export async function initDb(): Promise<Query> {
 }
 
 export const db: Query = (text, params) => q(text, params)
+export const dbTransaction = <T>(run: (query: Query) => Promise<T>) => transaction(run)
 export let dbKind: 'postgres' | 'pglite' = 'pglite'
+export const closeDb = () => disconnect()
+
+// Hash existing sessions in place. Cookies and expiration dates keep working across the upgrade.
+export async function migrateSessionTokens() {
+  await db(`UPDATE sessions SET token = 'sha256:' || encode(sha256(convert_to(token, 'UTF8')), 'hex')
+            WHERE token !~ '^sha256:[0-9a-f]{64}$'`)
+}
 
 // Idempotent schema: safe to run on every start.
 async function migrate() {
@@ -41,6 +60,12 @@ async function migrate() {
       name TEXT NOT NULL,
       pass_hash TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS vault_files (
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      digest TEXT NOT NULL,
+      payload BYTEA NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, digest))`,
     `CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
       user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -106,6 +131,13 @@ async function migrate() {
       expires_at TIMESTAMPTZ NOT NULL,
       last_used_at TIMESTAMPTZ)`,
     `CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens (user_id)`,
+    // Results from the Logo.dev API, shared by all users. An empty image means it had no logo. See logoDev.ts.
+    `CREATE TABLE IF NOT EXISTS company_logos (
+      symbol TEXT PRIMARY KEY,
+      mime TEXT,
+      image TEXT,
+      checked_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   ]
   for (const s of stmts) await q(s)
+  await migrateSessionTokens()
 }

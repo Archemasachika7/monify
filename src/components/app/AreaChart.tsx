@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from 'react'
 
 export interface Point { time: number; close: number }
 
-export function AreaChart({ points, up, height = 200, tone = 'light', format, timeFormat, label }: {
+export function AreaChart({ points, up, height = 200, tone = 'light', accent, format, timeFormat, label }: {
   points: Point[] | null
   up: boolean
   height?: number
-  tone?: 'light' | 'dark'
+  tone?: 'light' | 'dark' | 'note'
+  accent?: string
   format: (v: number) => string
   timeFormat: (t: number) => string
   label: string
@@ -27,11 +28,14 @@ export function AreaChart({ points, up, height = 200, tone = 'light', format, ti
   }, [])
 
   const dark = tone === 'dark'
-  const color = up ? (dark ? '#3ddc97' : 'var(--up)') : (dark ? '#ff8a8a' : 'var(--down)')
-  const ring = dark ? '#0b1530' : 'var(--panel)'
+  const note = tone === 'note'
+  const color = accent ?? (up ? (dark ? '#3ddc97' : note ? 'var(--note-up)' : 'var(--up)') : (dark ? '#ff8a8a' : note ? 'var(--note-down)' : 'var(--down)'))
+  const ring = dark ? 'var(--market-panel)' : note ? 'var(--note)' : 'var(--panel)'
+  const grid = note ? 'var(--note-line)' : 'var(--line)'
+  const guide = note ? 'var(--note-soft)' : 'var(--muted)'
 
   if (!points || points.length < 2 || !w) {
-    return <div ref={wrap} style={{ height }} className={`w-full rounded-xl ${points ? '' : 'animate-pulse'} ${dark ? 'bg-white/5' : 'bg-sunk'}`} />
+    return <div ref={wrap} style={{ height }} className={`w-full rounded-xl ${points ? '' : 'animate-pulse'} ${dark ? 'bg-white/5' : note ? 'bg-note-ink/7' : 'bg-sunk'}`} />
   }
 
   const vals = points.map((p) => p.close)
@@ -55,13 +59,13 @@ export function AreaChart({ points, up, height = 200, tone = 'light', format, ti
       onPointerMove={(e) => move(e.clientX)} onPointerDown={(e) => move(e.clientX)} onPointerLeave={() => setHover(null)}
       role="img" aria-label={`${label} price chart, ${format(points[0].close)} to ${format(points[points.length - 1].close)}`}>
       <svg width={w} height={height} className="block overflow-visible" aria-hidden>
-        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={0} x2={w} y1={height * f} y2={height * f} stroke={dark ? 'rgba(203,214,237,0.10)' : 'var(--line)'} strokeDasharray="2 5" />)}
-        <line x1={0} x2={w} y1={base} y2={base} stroke={dark ? 'rgba(203,214,237,0.45)' : 'var(--muted)'} strokeOpacity={0.6} strokeDasharray="4 4" />
+        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={0} x2={w} y1={height * f} y2={height * f} stroke={dark ? 'rgba(203,214,237,0.10)' : grid} strokeDasharray="2 5" />)}
+        <line x1={0} x2={w} y1={base} y2={base} stroke={dark ? 'rgba(203,214,237,0.45)' : guide} strokeOpacity={0.6} strokeDasharray="4 4" />
         <path d={`${line}L${w},${height}L0,${height}Z`} fill={color} opacity={dark ? 0.13 : 0.08} />
         <path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {h ? (
           <>
-            <line x1={x(hover!)} x2={x(hover!)} y1={0} y2={height} stroke={dark ? 'rgba(255,255,255,0.35)' : 'var(--muted)'} strokeWidth={1} />
+            <line x1={x(hover!)} x2={x(hover!)} y1={0} y2={height} stroke={dark ? 'rgba(255,255,255,0.35)' : guide} strokeWidth={1} />
             <circle cx={x(hover!)} cy={y(h.close)} r={5} fill={color} stroke={ring} strokeWidth={2} />
           </>
         ) : (

@@ -81,7 +81,7 @@ export function Puzzles() {
                 <input value={val} onChange={(e) => { setVal(e.target.value); setReveal(false) }} inputMode="decimal" autoComplete="off"
                   className="num mt-1 w-full rounded-md border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent" />
               </label>
-              <button type="submit" disabled={parseAnswer(val) == null} className="rounded-md bg-accent px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Check</button>
+              <button type="submit" disabled={parseAnswer(val) == null} className="rounded-md main-action px-4 py-2 text-sm font-bold disabled:opacity-50">Check</button>
               <button type="button" onClick={() => setReveal(true)} className="rounded-md border border-line px-4 py-2 text-sm font-semibold hover:bg-sunk">Show solution</button>
             </form>
             {reveal && (
@@ -107,7 +107,7 @@ export function Puzzles() {
           {PUZZLES.map((x, k) => (
             <li key={x.id}>
               <button onClick={() => { setI(k); setVal(''); setReveal(false) }} aria-label={`Puzzle ${k + 1}: ${x.topic}`} aria-current={k === i}
-                className={`num grid size-7 place-items-center rounded text-xs font-semibold ${k === i ? 'ring-2 ring-accent' : ''} ${status[x.id] === 'right' ? 'bg-accent text-white' : status[x.id] === 'wrong' ? 'bg-sunk text-ink' : 'bg-sunk text-muted'}`}>
+                className={`num grid size-7 place-items-center rounded text-xs font-semibold ${k === i ? 'ring-2 ring-accent' : ''} ${status[x.id] === 'right' ? 'bg-accent text-on-accent' : status[x.id] === 'wrong' ? 'bg-sunk text-ink' : 'bg-sunk text-muted'}`}>
                 {k + 1}
               </button>
             </li>

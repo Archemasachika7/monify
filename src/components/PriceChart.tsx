@@ -19,7 +19,7 @@ export function PriceChart({ pane, intraday = false, mode = 'line', showLevels =
       chart?.remove()
       chart = createChart(el.current!, {
         autoSize: true,
-        layout: { background: { color: css('--panel') }, textColor: css('--muted'), fontFamily: 'Inter, system-ui, sans-serif', fontSize: 11 },
+        layout: { background: { color: css('--panel') }, textColor: css('--muted'), fontFamily: '"IBM Plex Sans Condensed", system-ui, sans-serif', fontSize: 11 },
         grid: { vertLines: { visible: false }, horzLines: { color: css('--line') } },
         timeScale: { timeVisible: intraday, borderVisible: false },
         rightPriceScale: { borderVisible: false },

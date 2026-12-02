@@ -82,7 +82,7 @@ export function Overfit() {
             <button key={t} onClick={() => setTrials(t)} aria-pressed={trials === t}
               className={`num rounded-md border px-3 py-1.5 text-sm font-semibold ${trials === t ? 'border-accent bg-accent-soft text-accent' : 'border-line hover:bg-sunk'}`}>{t}</button>
           ))}
-          <button onClick={() => { setSeed(newSeed()); setMany(null) }} className="ml-auto rounded-md bg-accent px-4 py-2 text-sm font-bold text-white">New random market</button>
+          <button onClick={() => { setSeed(newSeed()); setMany(null) }} className="ml-auto rounded-md main-action px-4 py-2 text-sm font-bold">New random market</button>
         </div>
         <div className="mt-4">
           <LineChart split={SPLIT} ariaLabel="Equity of the best rule found in sample, compared with buy and hold" series={[

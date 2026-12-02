@@ -74,7 +74,7 @@ export function TradePlan({ r }: { r: Report }) {
 
       <div className="px-4 pb-4">
         <motion.button {...press} onClick={copy}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-white">
+          className="flex w-full items-center justify-center gap-2 rounded-md main-action px-4 py-2.5 text-sm font-semibold">
           <AnimatePresence mode="wait" initial={false}>
             <motion.span key={copied ? 'ok' : 'copy'} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
               transition={{ duration: DUR.quick }} className="flex items-center gap-2">

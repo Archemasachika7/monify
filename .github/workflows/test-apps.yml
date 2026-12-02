@@ -8,6 +8,7 @@ on:
     paths:
       - "apps/desktop/**"
       - "apps/android/**"
+      - "native/engine/**"
       - ".github/workflows/test-apps.yml"
   workflow_dispatch:
 
@@ -81,10 +82,21 @@ jobs:
           java-version: 21
       - run: npm ci --no-audit --no-fund
       - run: npm run prepare-android
+      - name: Build the Rust quant library
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android x86_64-linux-android
+          sdkmanager "ndk;30.0.16248370"
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370" npm run build:rust
       # A debug build signed with a temporary key made on this runner. It is for the owner's testing only.
       - name: Build the app
         working-directory: apps/android/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          ./gradlew assembleDebug --no-daemon
+          for abi in arm64-v8a x86_64; do
+            unzip -t app/build/outputs/apk/debug/app-debug.apk "lib/$abi/libmonify_quant.so"
+          done
       - name: Collect the app
         run: |
           mkdir out

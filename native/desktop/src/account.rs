@@ -10,6 +10,8 @@ use std::mem;
 const MOST_SHARES: u32 = 1_000_000;
 
 pub struct AccountView {
+    signup: bool,
+    name: String,
     email: String,
     password: String,
     pub symbol: String,
@@ -25,6 +27,8 @@ pub struct AccountView {
 impl Default for AccountView {
     fn default() -> Self {
         Self {
+            signup: false,
+            name: String::new(),
             email: String::new(),
             password: String::new(),
             symbol: "RELIANCE.NS".into(),
@@ -103,37 +107,63 @@ impl AccountView {
     fn log_in(&mut self, ui: &mut Ui, store: &mut Store) {
         ui.add_space(24.0);
         card(ui, |ui| {
-            ui.heading("Log in to your demo account");
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.signup, false, "Log in");
+                ui.selectable_value(&mut self.signup, true, "Create account");
+            });
             ui.label(muted(
                 "Use your Monify email and password. The Desk works without logging in.",
             ));
             ui.add_space(6.0);
-            let mut send = field(ui, "Email", &mut self.email, false);
+            let mut send = self.signup && field(ui, "Name", &mut self.name, false);
+            send |= field(ui, "Email", &mut self.email, false);
             send |= field(ui, "Password", &mut self.password, true);
             ui.add_space(6.0);
             let filled = !self.email.trim().is_empty() && !self.password.is_empty();
-            let can_send = filled && !store.busy && store.connected == Some(true);
+            let can_send = filled
+                && (!self.signup || (!self.name.trim().is_empty() && self.password.len() >= 8))
+                && !store.busy
+                && store.connected == Some(true);
             let label = if store.busy {
                 "Please wait…"
+            } else if self.signup {
+                "Create account"
             } else {
                 "Log in"
             };
             send |= ui.add_enabled(can_send, Button::new(label)).clicked();
             if send && can_send {
                 // The password leaves the form as soon as it is sent, and it is never saved.
-                store.log_in(self.email.trim().to_string(), mem::take(&mut self.password));
+                store.log_in(
+                    self.email.trim().to_string(),
+                    mem::take(&mut self.password),
+                    self.signup.then(|| self.name.trim().to_owned()),
+                );
             }
             ui.add_space(6.0);
             let about = format!(
-                "Connects only to {}. Windows Credential Manager keeps you logged in. To create an account, open that address in your browser.",
+                "Connects to {}. Windows Credential Manager keeps you logged in. New accounts require a password of at least eight characters.",
                 store.server()
             );
             note(ui, &about);
         });
     }
 
-    fn ticket(&mut self, ui: &mut Ui, store: &Store) {
+    fn ticket(&mut self, ui: &mut Ui, store: &mut Store) {
         ui.heading("Demo order");
+        if let Some(ticket) = store.order_to_retry().cloned() {
+            if !store.busy {
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Review order to retry").clicked() {
+                        self.confirm = Some(ticket);
+                    }
+                    if ui.button("Dismiss retry").clicked() {
+                        store.dismiss_order_retry();
+                    }
+                });
+            }
+            return;
+        }
         ui.horizontal_wrapped(|ui| {
             choice(ui, &mut self.buy, &[(true, "Buy"), (false, "Sell")]);
             ui.separator();
@@ -207,7 +237,12 @@ impl AccountView {
         let mut close = false;
         let response = Modal::new(Id::unique("confirm-order")).show(ui.ctx(), |ui| {
             ui.set_width(340.0);
-            ui.heading("Place this demo order?");
+            let retry = store.order_to_retry().is_some();
+            ui.heading(if retry {
+                "Retry this demo order?"
+            } else {
+                "Place this demo order?"
+            });
             let side = if ticket.buy { "Buy" } else { "Sell" };
             let text = format!(
                 "{side} {} {}",
@@ -222,7 +257,14 @@ impl AccountView {
             note(ui, "This uses virtual money.");
             ui.horizontal(|ui| {
                 if ui
-                    .add_enabled(!store.busy, Button::new("Place demo order"))
+                    .add_enabled(
+                        !store.busy,
+                        Button::new(if retry {
+                            "Retry same demo order"
+                        } else {
+                            "Place demo order"
+                        }),
+                    )
                     .clicked()
                 {
                     store.place(ticket.clone());

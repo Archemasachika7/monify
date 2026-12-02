@@ -9,6 +9,7 @@ mod charts;
 mod panels;
 mod store;
 mod theme;
+mod tools;
 mod widgets;
 mod workspace;
 

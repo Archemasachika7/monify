@@ -5,25 +5,22 @@ import Lenis from 'lenis'
 let current: Lenis | null = null
 export const getLenis = () => current
 
-// Smooth inertial scrolling, configured the way phenom.com's shipped bundle configures it:
-// lerp 0.1, wheelMultiplier 0.7, each wheel delta clamped to ±40px (no runaway flicks),
-// touch synced. Off for reduced-motion users.
+/** Jump without gliding. A normal jump could be undone by a glide that is still running. */
+export function scrollToNow(top: number) {
+  if (current) current.scrollTo(top, { immediate: true, force: true })
+  else window.scrollTo({ top, behavior: 'instant' })
+}
+
+// The wheel glides to a stop, like Phenom's (lerp 0.1). Each turn still moves the normal distance, as on
+// Phenom's interview pages. Touch scrolling is left to the phone. Off for reduced-motion users.
 export function useLenis(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     const lenis = new Lenis({
       lerp: 0.1,
-      wheelMultiplier: 0.7,
       smoothWheel: true,
       syncTouch: false,
       anchors: true,
-      virtualScroll: (e) => {
-        if (e.event.type === 'wheel') {
-          e.deltaX = Math.sign(e.deltaX) * Math.min(Math.abs(e.deltaX), 40)
-          e.deltaY = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 40)
-        }
-        return true
-      },
     })
     current = lenis
     let id = 0

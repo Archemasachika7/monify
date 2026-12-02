@@ -20,8 +20,8 @@ export function LiveChart({ bars, mode = 'line', intraday = false, lines = [], h
       chart?.remove()
       chart = createChart(el.current!, {
         autoSize: true,
-        layout: { background: { color: css('--panel') }, textColor: css('--muted'), fontFamily: 'Inter, system-ui, sans-serif', fontSize: 11 },
-        grid: { vertLines: { visible: false }, horzLines: { color: css('--line') } },
+        layout: { background: { color: css('--panel') }, textColor: css('--muted'), fontFamily: '"IBM Plex Sans Condensed", system-ui, sans-serif', fontSize: 11 },
+        grid: { vertLines: { visible: false }, horzLines: { color: css('--sunk') } },
         timeScale: { timeVisible: intraday, borderVisible: false },
         rightPriceScale: { borderVisible: false },
         crosshair: { mode: 0 },

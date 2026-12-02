@@ -4,33 +4,45 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { secureHeaders } from 'hono/secure-headers'
 import { compress } from 'hono/compress'
 import { readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+import { z } from 'zod'
 import { db, dbKind, initDb } from './db'
+import { vault } from './vault'
 import { currentUser, endSession, hashPassword, startSession, validEmail, verifyPassword, type User } from './auth'
 import { listDownloads, readDownload } from './downloads'
+import { companyLogo } from './logos'
 import { handleMcp } from './mcp'
 import { createToken, listTokens, mcpMode, revokeToken, TokenError } from './tokens'
 import { nseEnabled, nseOverview, nseSecurity, nseSymbol } from './nseMcp'
 import { INDICES, chart, normSymbol, quote, quotes, search } from './market'
-import { TradeError, cancelOrder, matchOpen, placeOrder, portfolio, resetDemo, setupDemo } from './trading'
+import { OrderConflict, TradeError, cancelOrder, matchOpen, placeOrder, portfolio, resetDemo, setupDemo } from './trading'
+import { authorizesCron, clientAddress, loginLimiter } from './requestGuards'
 
 type Env = { Variables: { user: User } }
-const app = new Hono<Env>()
+export const app = new Hono<Env>()
 
-app.use('*', secureHeaders({ crossOriginEmbedderPolicy: false, contentSecurityPolicy: undefined }))
+app.use('*', secureHeaders({
+  crossOriginEmbedderPolicy: false,
+  contentSecurityPolicyReportOnly: {
+    defaultSrc: ["'self'"], baseUri: ["'self'"], objectSrc: ["'none'"], frameAncestors: ["'none'"],
+    formAction: ["'self'"], scriptSrc: ["'self'"], workerSrc: ["'self'"],
+    styleSrc: ["'self'", 'https://fonts.googleapis.com'], styleSrcAttr: ["'unsafe-inline'"],
+    fontSrc: ["'self'", 'https://fonts.gstatic.com'], imgSrc: ["'self'", 'data:'],
+    connectSrc: ["'self'", 'https://api.github.com'],
+  },
+}))
 app.use('/api/*', compress())
+app.use('/api/auth/*', async (c, next) => { c.header('Cache-Control', 'no-store'); await next() })
 
 const bad = (c: Context, msg: string, code: 400 | 401 | 404 | 409 | 429 = 400) => c.json({ error: msg }, code)
 const body = async (c: Context) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>
 
 // ── simple per-IP throttle for auth endpoints ──
-const hits = new Map<string, number[]>()
-function throttled(c: Context, max = 10, windowMs = 60_000) {
-  const ip = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0] ?? 'local'
-  const now = Date.now()
-  const list = (hits.get(ip) ?? []).filter((t) => now - t < windowMs)
-  list.push(now)
-  hits.set(ip, list)
-  return list.length > max
+const limitLogin = loginLimiter()
+function throttled(c: Context) {
+  const retryAfter = limitLogin(clientAddress(c))
+  if (retryAfter) c.header('Retry-After', String(retryAfter))
+  return retryAfter > 0
 }
 
 // Which AI features this server allows. Holds no secrets, so the public setup guide can use it.
@@ -39,7 +51,10 @@ app.get('/downloads/:file', async (c) => await readDownload(c.req.param('file'))
 // Uses API tokens only, never the login cookie.
 app.all('/mcp', handleMcp)
 
-app.get('/api/health', (c) => c.json({ ok: true, db: dbKind }))
+app.get('/api/health', (c) => {
+  c.header('Cache-Control', 'no-store')
+  return c.json({ ok: true, db: dbKind, orderRequestIds: true, vaultVersion: 1 })
+})
 
 // ── auth ──
 app.post('/api/auth/signup', async (c) => {
@@ -73,6 +88,7 @@ app.post('/api/auth/login', async (c) => {
 app.post('/api/auth/logout', async (c) => { await endSession(c); return c.json({ ok: true }) })
 
 app.get('/api/me', async (c) => {
+  c.header('Cache-Control', 'no-store')
   const u = await currentUser(c)
   return c.json({ user: u })
 })
@@ -81,7 +97,8 @@ app.get('/api/me', async (c) => {
 app.get('/api/quote', async (c) => {
   const syms = (c.req.query('symbols') ?? '').split(',').filter(Boolean)
   if (!syms.length) return bad(c, 'symbols required')
-  return c.json({ quotes: await quotes(syms) })
+  // This route needs no login, so limit each request.
+  return c.json({ quotes: await quotes([...new Set(syms.map(normSymbol))].slice(0, 40)) })
 })
 app.get('/api/indices', async (c) => {
   const qs = await quotes(INDICES.map((i) => i.symbol))
@@ -94,6 +111,17 @@ app.get('/api/chart', async (c) => {
 })
 app.get('/api/search', async (c) => c.json({ results: await search(c.req.query('q') ?? '').catch(() => []) }))
 
+// Authenticated scheduler entry point for demo order matching.
+app.get('/api/cron/match', async (c) => {
+  c.header('Cache-Control', 'no-store')
+  const secret = process.env.CRON_SECRET
+  if (!secret) return c.json({ error: 'Order matching is not configured for scheduled access.' }, 503)
+  if (!authorizesCron(c.req.header('authorization'), secret)) return bad(c, 'Unauthorized.', 401)
+  const users = await db<{ user_id: number }>(`SELECT DISTINCT user_id FROM orders WHERE status='OPEN'`)
+  for (const u of users) await matchOpen(u.user_id).catch(() => {})
+  return c.json({ checked: users.length })
+})
+
 // ── everything below needs a session ──
 const authed = new Hono<Env>()
 authed.use('*', async (c, next) => {
@@ -103,7 +131,14 @@ authed.use('*', async (c, next) => {
   await next()
 })
 
+authed.route('/vault', vault)
 authed.get('/portfolio', async (c) => c.json(await portfolio(c.get('user').id)))
+authed.get('/logo/:symbol', async (c) => {
+  const { logo, settled } = await companyLogo(normSymbol(c.req.param('symbol')))
+  // With no logo, send an empty reply. The app keeps showing the initials, and the browser console stays clear of errors.
+  if (!logo) return c.body(null, 204, { 'Cache-Control': settled ? 'private, max-age=86400' : 'no-store' })
+  return c.body(logo.body, 200, { 'Content-Type': logo.type, 'Cache-Control': 'private, max-age=604800' })
+})
 // NSE India data, shared between users through the cache in nseMcp.ts. Off unless NSE_MCP=on; see the terms note there.
 authed.use('/nse/*', async (c, next) => {
   if (!nseEnabled()) return c.json({ error: 'NSE data is turned off on this server.' }, 503)
@@ -143,14 +178,17 @@ authed.get('/orders', async (c) => {
 })
 authed.post('/orders', async (c) => {
   const b = await body(c)
+  const clientId = z.uuid().optional().safeParse(b.clientId)
+  if (!clientId.success) return bad(c, 'clientId must be a UUID.')
   try {
     const order = await placeOrder(c.get('user').id, {
       symbol: String(b.symbol ?? ''), side: b.side as 'BUY', type: b.type as 'MARKET', qty: Number(b.qty),
       limitPrice: b.limitPrice == null ? null : Number(b.limitPrice), source: String(b.source ?? 'manual'),
+      clientId: clientId.data?.toLowerCase(),
     })
     return c.json({ order })
   } catch (e) {
-    if (e instanceof TradeError) return bad(c, e.message)
+    if (e instanceof TradeError) return bad(c, e.message, e instanceof OrderConflict ? 409 : 400)
     throw e
   }
 })
@@ -203,14 +241,6 @@ authed.delete('/scripts/:id', async (c) => {
 
 app.route('/api', authed)
 
-// Cron-friendly: fill pending orders for everyone (call e.g. every 5 min during market hours).
-app.get('/api/cron/match', async (c) => {
-  if (process.env.CRON_SECRET && c.req.query('key') !== process.env.CRON_SECRET) return bad(c, 'forbidden', 401)
-  const users = await db<{ user_id: number }>(`SELECT DISTINCT user_id FROM orders WHERE status='OPEN'`)
-  for (const u of users) await matchOpen(u.user_id).catch(() => {})
-  return c.json({ checked: users.length })
-})
-
 app.notFound((c) => (c.req.path.startsWith('/api/') ? bad(c, 'Not found', 404) : c.text('Not found', 404)))
 app.onError((e, c) => { console.error(e); return c.json({ error: 'Something went wrong. Try again.' }, 500) })
 
@@ -230,7 +260,20 @@ app.get('*', async (c) => {
   return c.html(indexHtml)
 })
 
-const port = Number(process.env.PORT ?? 8787)
-const hostname = process.env.MONIFY_HOST ?? '0.0.0.0'
-await initDb()
-serve({ fetch: app.fetch, port, hostname }, () => console.log(`[monify] listening on ${hostname}:${port}`))
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const port = Number(process.env.PORT ?? 8787)
+  const hostname = process.env.MONIFY_HOST ?? '127.0.0.1'
+  // Claim the port before opening the embedded database. Two launches can race.
+  let ready = false
+  const listener = serve({ fetch: (req, env) => ready ? app.fetch(req, env) : new Response('Starting Monify', { status: 503 }), port, hostname }, async () => {
+    try {
+      await initDb()
+      ready = true
+      console.log(`[monify] listening on ${hostname}:${port}`)
+    } catch (error) {
+      console.error(error)
+      listener.close()
+      process.exitCode = 1
+    }
+  })
+}

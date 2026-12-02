@@ -99,7 +99,7 @@ export function MathSprint() {
             ) : (
               <p className="mx-auto max-w-sm text-sm text-muted">Add, subtract, multiply, divide, percentages and decimals. Type the answer; no calculator, no paper.</p>
             )}
-            <button onClick={start} className="mt-6 rounded-md bg-accent px-5 py-2 text-sm font-bold text-white">{phase === 'done' ? 'Go again' : 'Start'}</button>
+            <button onClick={start} className="mt-6 rounded-md main-action px-5 py-2 text-sm font-bold">{phase === 'done' ? 'Go again' : 'Start'}</button>
           </div>
         )}
       </section>

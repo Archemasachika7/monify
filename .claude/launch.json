@@ -21,6 +21,21 @@
       "runtimeArgs": ["vite", "--port", "5196", "--strictPort"],
       "env": { "API_URL": "http://127.0.0.1:8796" },
       "port": 5196
+    },
+    {
+      "name": "review-api",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "--env-file-if-exists=.env.logos", "server/index.ts"],
+      "env": { "PORT": "8798", "PGLITE_DIR": "./.data/pglite-review", "MONIFY_HOST": "127.0.0.1", "MONIFY_MCP": "off" },
+      "port": 8798
+    },
+    {
+      "name": "review-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--host", "127.0.0.1", "--port", "5198", "--strictPort"],
+      "env": { "API_URL": "http://127.0.0.1:8798" },
+      "port": 5198,
+      "url": "http://127.0.0.1:5198"
     }
   ]
 }

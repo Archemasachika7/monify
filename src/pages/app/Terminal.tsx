@@ -26,7 +26,7 @@ export function Terminal() {
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="font-display text-3xl font-semibold sm:text-4xl">Research terminal</h1>
+        <h1 className="page-title">Research terminal</h1>
       </header>
       <nav aria-label="Research tools" className="flex flex-wrap gap-1 border-b border-line">
         {VIEWS.map((item) => {

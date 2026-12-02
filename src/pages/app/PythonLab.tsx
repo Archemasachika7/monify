@@ -63,7 +63,7 @@ export function PythonLab() {
     <div className="mx-auto max-w-4xl space-y-5">
       <header className="pt-2 sm:pt-4">
         <Link to="/app/scripts" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent"><ArrowLeft size={16} /> Strategy scripts</Link>
-        <h1 className="font-display text-4xl font-semibold sm:text-5xl">Python backtest</h1>
+        <h1 className="page-title">Python backtest</h1>
         <p className="mt-2 max-w-xl text-sm text-muted">Run your Python script or notebook on your machine, then import its signals to see how the strategy would have performed with virtual money.</p>
       </header>
 

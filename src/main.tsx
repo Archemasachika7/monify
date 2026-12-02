@@ -3,16 +3,18 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { MotionConfig } from 'motion/react'
 import './index.css'
+import './workspace.css'
 import { AuthProvider } from './lib/auth'
+import { Loading } from './components/Loading'
 import { Nav } from './components/Nav'
 import { Landing } from './pages/Landing'
 import { AuthPage } from './pages/Auth'
 import { Callback } from './pages/Callback'
 import { RequireAuth } from './components/app/AppShell'
 import { Toaster } from './components/app/Toast'
-import { Home } from './pages/app/Home'
 
 // Heavier screens load on demand.
+const Home = lazy(() => import('./pages/app/Home').then((m) => ({ default: m.Home })))
 const Stock = lazy(() => import('./pages/app/Stock').then((m) => ({ default: m.Stock })))
 const Orders = lazy(() => import('./pages/app/Orders').then((m) => ({ default: m.Orders })))
 const Holdings = lazy(() => import('./pages/app/Holdings').then((m) => ({ default: m.Holdings })))
@@ -25,6 +27,7 @@ const Analysis = lazy(() => import('./pages/app/Analysis').then((m) => ({ defaul
 const Terminal = lazy(() => import('./pages/app/Terminal').then((m) => ({ default: m.Terminal })))
 const Desk = lazy(() => import('./pages/app/Desk').then((m) => ({ default: m.Desk })))
 const Connect = lazy(() => import('./pages/app/Connect').then((m) => ({ default: m.Connect })))
+const Vault = lazy(() => import('./pages/app/Vault').then((m) => ({ default: m.Vault })))
 
 // Apply the saved theme before React paints.
 try { document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light' } catch { /* ignore */ }
@@ -37,8 +40,6 @@ function Public() {
     </div>
   )
 }
-
-const Loading = () => <div className="py-20 text-center text-sm text-muted">Loading...</div>
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -68,6 +69,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="terminal" element={<Terminal />} />
                 <Route path="desk" element={<Desk />} />
                 <Route path="connect" element={<Connect />} />
+                <Route path="vault" element={<Vault />} />
               </Route>
               <Route path="/dashboard" element={<RequireAuth />}>
                 <Route index element={<Analysis />} />

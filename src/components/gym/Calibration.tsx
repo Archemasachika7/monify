@@ -79,8 +79,8 @@ export function Calibration() {
         </motion.ol>
         <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
           {done
-            ? <button onClick={again} className="rounded-md bg-accent px-4 py-2 text-sm font-bold text-white">New set of questions</button>
-            : <button onClick={submit} disabled={!complete} className="rounded-md bg-accent px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Score my ranges</button>}
+            ? <button onClick={again} className="rounded-md main-action px-4 py-2 text-sm font-bold">New set of questions</button>
+            : <button onClick={submit} disabled={!complete} className="rounded-md main-action px-4 py-2 text-sm font-bold disabled:opacity-50">Score my ranges</button>}
           {!done && !complete && <p className="text-xs text-muted">Fill in every low and high (low must not be above high).</p>}
         </div>
       </section>

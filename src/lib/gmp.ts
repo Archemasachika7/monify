@@ -29,7 +29,9 @@ export function estimate(i: IpoInput): IpoEstimate {
   ]
   let gain = factors.reduce((s, f) => s + f.value, 0)
   if (i.sme) { factors.push({ label: 'SME board (thin float, bigger swings)', value: gain * 0.35 }); gain *= 1.35 }
-  gain = Math.max(-30, Math.min(150, gain))
+  const limited = Math.max(-30, Math.min(150, gain))
+  if (limited !== gain) factors.push({ label: 'Limit (estimates stay between -30% and +150%)', value: limited - gain })
+  gain = limited
   const band = 7 + Math.abs(gain) * (i.sme ? 0.45 : 0.3)
   const gmp = (i.price * gain) / 100
   const signal = gain >= 30 ? 'Strong' : gain >= 12 ? 'Moderate' : gain >= 0 ? 'Weak' : 'Risky'

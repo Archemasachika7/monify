@@ -97,7 +97,7 @@ export function MarketMaking() {
             <label className="block w-28"><span className="text-xs text-muted">Your ask (you sell)</span>
               <input value={ask} onChange={(e) => setAsk(e.target.value)} inputMode="decimal" autoComplete="off"
                 className="num mt-1 min-h-11 w-full rounded-md border border-line bg-panel px-3 py-2 text-sm focus:border-accent" /></label>
-            <button type="submit" disabled={!!err} className="min-h-11 rounded-md bg-accent px-4 text-sm font-bold text-on-accent disabled:opacity-50">Submit quote</button>
+            <button type="submit" disabled={!!err} className="min-h-11 rounded-md main-action px-4 text-sm font-bold disabled:opacity-50">Submit quote</button>
             <button type="button" aria-pressed={hint} onClick={() => setHint((h) => !h)} className="min-h-11 rounded-md border border-line px-4 text-sm font-semibold hover:bg-sunk">{hint ? 'Hide' : 'Show'} fair value</button>
             <p className="basis-full text-xs text-muted" aria-live="polite">
               {err ?? `Spread ${(a! - b!).toFixed(2)}. Each bot may trade one unit against you.`}
@@ -109,7 +109,7 @@ export function MarketMaking() {
             <p className="text-xs text-muted">Final sum {sum}. You ended {pos > 0 ? `long ${pos}` : pos < 0 ? `short ${-pos}` : 'flat'}.</p>
             <p className={`num text-3xl font-bold ${tone(pnl)}`} role="status">{pnl >= 0 ? '+' : ''}{pnl.toFixed(2)} points</p>
             <p className="mt-2 text-sm text-muted">{lesson(log, sum)}</p>
-            <button onClick={restart} className="mt-3 min-h-11 rounded-md bg-accent px-4 text-sm font-bold text-on-accent">New game</button>
+            <button onClick={restart} className="mt-3 min-h-11 rounded-md main-action px-4 text-sm font-bold">New game</button>
           </motion.div>
         )}
 

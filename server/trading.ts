@@ -1,8 +1,8 @@
 // Paper-trading engine. Real live prices, virtual money.
 // The host scales to zero (no background workers), so pending orders are matched lazily:
 // every time a user's portfolio/orders are read, open orders are re-checked against live quotes.
-import { db } from './db'
-import { quote, quotes, type Quote } from './market'
+import { db, dbTransaction } from './db'
+import { normSymbol, quote, quotes, type Quote } from './market'
 
 export const START_CASH: Record<string, number> = { INR: 1_000_000, USD: 10_000 }
 export const DEFAULT_WATCHLIST = [
@@ -11,6 +11,7 @@ export const DEFAULT_WATCHLIST = [
 ]
 
 export class TradeError extends Error {}
+export class OrderConflict extends TradeError {}
 
 // Approximate delivery-trade charges. India: STT 0.1% both sides, exchange 0.00297%, SEBI, GST on fees,
 // stamp duty 0.015% on buys, DP charge on sells; zero brokerage. US: zero commission, tiny SEC fee on sells.
@@ -63,25 +64,29 @@ export interface PlaceInput { symbol: string; side: 'BUY' | 'SELL'; type: 'MARKE
 export async function placeOrder(userId: number, inp: PlaceInput) {
   const side = inp.side === 'SELL' ? 'SELL' : 'BUY'
   const type = inp.type === 'LIMIT' ? 'LIMIT' : 'MARKET'
+  const symbol = normSymbol(inp.symbol)
+  const source = inp.source === 'script' || inp.source === 'mcp' ? inp.source : 'manual'
   const qty = Math.floor(Number(inp.qty))
   if (!Number.isFinite(qty) || qty < 1 || qty > 1_000_000) throw new TradeError('Quantity must be a whole number from 1 to 10,00,000.')
   const limit = type === 'LIMIT' ? Number(inp.limitPrice) : null
-  if (type === 'LIMIT' && (!limit || limit <= 0)) throw new TradeError('Enter a limit price above 0.')
+  if (limit !== null && (!Number.isFinite(limit) || limit <= 0)) throw new TradeError('Enter a limit price above 0.')
 
-  const qt = await quote(inp.symbol).catch(() => { throw new TradeError('Could not get a live price for this symbol.') })
-  if (qt.type !== 'EQUITY' && qt.type !== 'ETF') throw new TradeError('Indices cannot be traded. Pick a stock or ETF.')
-  if (qt.currency !== 'INR' && qt.currency !== 'USD') throw new TradeError('Only Indian (NSE/BSE) and US stocks are supported for now.')
+  const findEarlier = async () => {
+    if (!inp.clientId) return
+    const [earlier] = await db<OrderRow>('SELECT * FROM orders WHERE user_id=$1 AND client_id=$2', [userId, inp.clientId])
+    if (earlier && (earlier.symbol !== symbol || earlier.side !== side || earlier.type !== type || earlier.qty !== qty
+      || (earlier.limit_price ?? null) !== limit || earlier.source !== source)) {
+      throw new OrderConflict('This requestId was already used for a different order. Use a new one.')
+    }
+    return earlier
+  }
 
   return withUser(userId, async () => {
-    if (inp.clientId) {
-      const [earlier] = await db<OrderRow>('SELECT * FROM orders WHERE user_id=$1 AND client_id=$2', [userId, inp.clientId])
-      if (earlier) {
-        const same = earlier.symbol === qt.symbol && earlier.side === side && earlier.type === type && earlier.qty === qty
-          && (earlier.limit_price ?? null) === limit
-        if (!same) throw new TradeError('This requestId was already used for a different order. Use a new one.')
-        return earlier
-      }
-    }
+    const earlier = await findEarlier()
+    if (earlier) return earlier
+    const qt = await quote(symbol).catch(() => { throw new TradeError('Could not get a live price for this symbol.') })
+    if (qt.type !== 'EQUITY' && qt.type !== 'ETF') throw new TradeError('Indices cannot be traded. Pick a stock or ETF.')
+    if (qt.currency !== 'INR' && qt.currency !== 'USD') throw new TradeError('Only Indian (NSE/BSE) and US stocks are supported for now.')
     const ref = limit ?? qt.price
     if (side === 'BUY') {
       const [acct] = await db<{ cash: number }>('SELECT cash FROM accounts WHERE user_id=$1 AND currency=$2', [userId, qt.currency])
@@ -96,11 +101,17 @@ export async function placeOrder(userId: number, inp: PlaceInput) {
     }
     const [o] = await db<OrderRow>(
       `INSERT INTO orders (user_id, symbol, name, currency, side, type, qty, limit_price, status, source, note, client_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'OPEN',$9,$10,$11) RETURNING *`,
-      [userId, qt.symbol, qt.name, qt.currency, side, type, qty, limit, inp.source === 'script' || inp.source === 'mcp' ? inp.source : 'manual',
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'OPEN',$9,$10,$11)
+       ON CONFLICT (user_id, client_id) DO NOTHING RETURNING *`,
+      [userId, qt.symbol, qt.name, qt.currency, side, type, qty, limit, source,
         qt.marketOpen ? null : 'Market closed: queued as an after-market order (AMO).', inp.clientId ?? null])
+    if (!o) {
+      const duplicate = await findEarlier()
+      if (duplicate) return duplicate
+      throw new OrderConflict('The order changed while this request was in progress. Check your orders.')
+    }
     await tryFill(userId, o, qt)
-    const [fresh] = await db('SELECT * FROM orders WHERE id=$1', [o.id])
+    const [fresh] = await db<OrderRow>('SELECT * FROM orders WHERE id=$1', [o.id])
     return fresh
   })
 }
@@ -125,32 +136,38 @@ async function tryFill(userId: number, o: OrderRow, qt: Quote) {
   }
   const value = px * o.qty
   const fee = charges(o.currency, o.side, value)
-  if (o.side === 'BUY') {
-    const [acct] = await db<{ cash: number }>('SELECT cash FROM accounts WHERE user_id=$1 AND currency=$2', [userId, o.currency])
-    if (!acct || acct.cash < value + fee) {
-      await db(`UPDATE orders SET status='REJECTED', note='Not enough cash when the order tried to fill.' WHERE id=$1`, [o.id])
+  await dbTransaction(async (query) => {
+    // Another matching pass may have filled or cancelled it while this quote was being fetched.
+    const [current] = await query<{ status: string }>('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [o.id])
+    if (current?.status !== 'OPEN') return
+    const [acct] = await query<{ cash: number }>('SELECT cash FROM accounts WHERE user_id=$1 AND currency=$2 FOR UPDATE', [userId, o.currency])
+    if (o.side === 'BUY') {
+      if (!acct || acct.cash < value + fee) {
+        await query(`UPDATE orders SET status='REJECTED', note='Not enough cash when the order tried to fill.' WHERE id=$1`, [o.id])
+        return
+      }
+      await query('UPDATE accounts SET cash = cash - $1 WHERE user_id=$2 AND currency=$3', [value + fee, userId, o.currency])
+      await query(
+        `INSERT INTO holdings (user_id, symbol, name, currency, qty, avg_price) VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (user_id, symbol) DO UPDATE SET
+           avg_price = (holdings.avg_price * holdings.qty + EXCLUDED.avg_price * EXCLUDED.qty) / (holdings.qty + EXCLUDED.qty),
+           qty = holdings.qty + EXCLUDED.qty`,
+        [userId, o.symbol, o.name, o.currency, o.qty, (value + fee) / o.qty])
+      await query(`UPDATE orders SET status='FILLED', fill_price=$1, charges=$2, filled_at=now(), note=NULL WHERE id=$3`, [px, fee, o.id])
       return
     }
-    await db('UPDATE accounts SET cash = cash - $1 WHERE user_id=$2 AND currency=$3', [value + fee, userId, o.currency])
-    await db(
-      `INSERT INTO holdings (user_id, symbol, name, currency, qty, avg_price) VALUES ($1,$2,$3,$4,$5,$6)
-       ON CONFLICT (user_id, symbol) DO UPDATE SET
-         avg_price = (holdings.avg_price * holdings.qty + EXCLUDED.avg_price * EXCLUDED.qty) / (holdings.qty + EXCLUDED.qty),
-         qty = holdings.qty + EXCLUDED.qty`,
-      [userId, o.symbol, o.name, o.currency, o.qty, (value + fee) / o.qty])
-    await db(`UPDATE orders SET status='FILLED', fill_price=$1, charges=$2, filled_at=now(), note=NULL WHERE id=$3`, [px, fee, o.id])
-  } else {
-    const [h] = await db<{ qty: number; avg_price: number }>('SELECT qty, avg_price FROM holdings WHERE user_id=$1 AND symbol=$2', [userId, o.symbol])
+
+    const [h] = await query<{ qty: number; avg_price: number }>('SELECT qty, avg_price FROM holdings WHERE user_id=$1 AND symbol=$2 FOR UPDATE', [userId, o.symbol])
     if (!h || h.qty < o.qty) {
-      await db(`UPDATE orders SET status='REJECTED', note='Not enough shares when the order tried to fill.' WHERE id=$1`, [o.id])
+      await query(`UPDATE orders SET status='REJECTED', note='Not enough shares when the order tried to fill.' WHERE id=$1`, [o.id])
       return
     }
     const pnl = (px - h.avg_price) * o.qty - fee
-    await db('UPDATE accounts SET cash = cash + $1 WHERE user_id=$2 AND currency=$3', [value - fee, userId, o.currency])
-    if (h.qty === o.qty) await db('DELETE FROM holdings WHERE user_id=$1 AND symbol=$2', [userId, o.symbol])
-    else await db('UPDATE holdings SET qty = qty - $1 WHERE user_id=$2 AND symbol=$3', [o.qty, userId, o.symbol])
-    await db(`UPDATE orders SET status='FILLED', fill_price=$1, charges=$2, pnl=$3, filled_at=now(), note=NULL WHERE id=$4`, [px, fee, pnl, o.id])
-  }
+    await query('UPDATE accounts SET cash = cash + $1 WHERE user_id=$2 AND currency=$3', [value - fee, userId, o.currency])
+    if (h.qty === o.qty) await query('DELETE FROM holdings WHERE user_id=$1 AND symbol=$2', [userId, o.symbol])
+    else await query('UPDATE holdings SET qty = qty - $1 WHERE user_id=$2 AND symbol=$3', [o.qty, userId, o.symbol])
+    await query(`UPDATE orders SET status='FILLED', fill_price=$1, charges=$2, pnl=$3, filled_at=now(), note=NULL WHERE id=$4`, [px, fee, pnl, o.id])
+  })
 }
 
 // Re-check every open order for this user against live prices.
@@ -173,19 +190,55 @@ export async function cancelOrder(userId: number, id: number) {
   })
 }
 
+const dayIn = {
+  INR: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }),
+  USD: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }),
+}
+type RecentTrade = { symbol: string; currency: string; side: string; qty: number; fill_price: number; charges: number; filled_at: string | Date }
+
+/**
+ * The change since the last close, based only on what the account owned.
+ * It is today's value, minus the value at the last close, minus money spent on buys, plus money received from sells.
+ * This includes today's fees and shares that were sold today.
+ */
+export function changeToday(qty: number, qt: Pick<Quote, 'price' | 'prevClose' | 'time'>, currency: string, trades: RecentTrade[]) {
+  const date = currency === 'INR' ? dayIn.INR : dayIn.USD
+  // Before the market opens, the price and last close still belong to the last session.
+  const session = date.format(qt.time * 1000)
+  let before = qty, spent = 0
+  for (const t of trades) {
+    if (date.format(new Date(t.filled_at)) < session) continue
+    const buy = t.side === 'BUY'
+    before += buy ? -t.qty : t.qty
+    spent += (buy ? 1 : -1) * t.fill_price * t.qty + t.charges
+  }
+  return qty * qt.price - before * qt.prevClose - spent
+}
+
 export async function portfolio(userId: number) {
   await matchOpen(userId)
   const accts = await db<{ currency: string; cash: number; start_cash: number }>('SELECT currency, cash, start_cash FROM accounts WHERE user_id=$1', [userId])
   const hold = await db<{ symbol: string; name: string; currency: string; qty: number; avg_price: number }>(
     'SELECT symbol, name, currency, qty, avg_price FROM holdings WHERE user_id=$1 ORDER BY symbol', [userId])
-  const qs = new Map((await quotes(hold.map((h) => h.symbol))).map((x) => [x.symbol, x]))
+  // A price can be several days old during a long market holiday.
+  const recent = await db<RecentTrade>(
+    `SELECT symbol, currency, side, qty, fill_price, charges, filled_at FROM orders
+     WHERE user_id=$1 AND status='FILLED' AND filled_at > now() - interval '14 days'`, [userId])
+  const qs = new Map((await quotes([...hold, ...recent].map((h) => h.symbol))).map((x) => [x.symbol, x]))
+  const today = (symbol: string, currency: string, qty: number) => {
+    const qt = qs.get(symbol)
+    return qt ? changeToday(qty, qt, currency, recent.filter((t) => t.symbol === symbol)) : 0
+  }
+  // Shares sold today still count, even if none are left.
+  const held = new Set(hold.map((h) => h.symbol))
+  const sold = new Map(recent.filter((t) => !held.has(t.symbol)).map((t) => [t.symbol, t.currency]))
   const holdings = hold.map((h) => {
     const qt = qs.get(h.symbol)
     const ltp = qt?.price ?? h.avg_price
     const invested = h.avg_price * h.qty
     const current = ltp * h.qty
     return { ...h, ltp, invested, current, pnl: current - invested, pnlPct: invested ? ((current - invested) / invested) * 100 : 0,
-      dayChange: qt ? qt.change * h.qty : 0, dayChangePct: qt?.changePct ?? 0 }
+      dayChange: today(h.symbol, h.currency, h.qty), dayChangePct: qt?.changePct ?? 0 }
   })
   const realized = new Map((await db<{ currency: string; r: number }>(
     `SELECT currency, COALESCE(SUM(pnl),0) AS r FROM orders WHERE user_id=$1 AND status='FILLED' GROUP BY currency`, [userId]))
@@ -196,7 +249,8 @@ export async function portfolio(userId: number) {
     const current = hs.reduce((s, h) => s + h.current, 0)
     return { currency: a.currency, cash: a.cash, startCash: a.start_cash, invested, current, netWorth: a.cash + current,
       totalPnl: a.cash + current - a.start_cash, realizedPnl: realized.get(a.currency) ?? 0,
-      dayChange: hs.reduce((s, h) => s + h.dayChange, 0) }
+      dayChange: hs.reduce((s, h) => s + h.dayChange, 0)
+        + [...sold].reduce((s, [symbol, currency]) => s + (currency === a.currency ? today(symbol, currency, 0) : 0), 0) }
   }).sort((a, b) => (a.currency === 'INR' ? -1 : b.currency === 'INR' ? 1 : 0))
   return { funds, holdings }
 }
