@@ -65,6 +65,34 @@ export function chartForecast(series: FxSeries, horizon: Horizon, predict: () =>
 /** For tests only. */
 export function clearForecastCache() { results.clear() }
 
+/** How long an open tab trusts its copy of the daily rates before asking the server again. */
+export const SERIES_MAX_AGE_MS = 15 * 60 * 1000
+
+/** True when two copies of the series end on the same observation, so the chart and forecast need not change. */
+export const sameSeries = (a: FxSeries, b: FxSeries) =>
+  a.asOf === b.asOf && a.stale === b.stale && a.points.length === b.points.length && a.points[a.points.length - 1]?.close === b.points[b.points.length - 1]?.close
+
+/**
+ * Holds the daily series for a long-lived tab. A copy older than `maxAge`, or one the server marked stale,
+ * is fetched again on the next load. Only one request runs at a time. If a refresh fails, the old copy is
+ * returned marked stale (and is tried again next time); with no copy at all, the error is passed on.
+ */
+export function seriesLoader(fetcher: () => Promise<FxSeries>, maxAge = SERIES_MAX_AGE_MS, now = () => Date.now()) {
+  let held: FxSeries | null = null
+  let at = 0
+  let job: Promise<FxSeries> | null = null
+  return {
+    load(): Promise<FxSeries> {
+      if (held && !held.stale && now() - at < maxAge) return Promise.resolve(held)
+      job ??= fetcher()
+        .then((fresh) => { held = fresh; at = now(); return fresh })
+        .catch((e) => { if (held) return { ...held, stale: true }; throw e })
+        .finally(() => { job = null })
+      return job
+    },
+  }
+}
+
 const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const perUsd = (value: number) => `₹${inr.format(value)}`
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseRates, resetFxCache, usdInrReference } from '../server/fxReference'
-import { ForecastFail, cacheKey, chartForecast, clearForecastCache } from '../src/lib/chartForecast'
+import { ForecastFail, cacheKey, chartForecast, clearForecastCache, sameSeries, seriesLoader } from '../src/lib/chartForecast'
 import { daysNeeded, HORIZON, type Predict } from '../src/lib/forecast'
 import type { FxSeries } from '../src/lib/api'
 
@@ -78,4 +78,48 @@ test('chart forecast: too little history and a broken model give the right kind 
   await assert.rejects(chartForecast(series(daysNeeded(5)), '1w', async () => { throw new Error('offline') }), (e) => e instanceof ForecastFail && e.kind === 'connection')
   const broken: Predict = async () => Array(HORIZON).fill(Number.NaN)
   await assert.rejects(chartForecast(series(daysNeeded(5)), '1w', async () => broken), (e) => e instanceof ForecastFail && e.kind === 'model')
+})
+
+test('open tab: the daily series is fetched once, rechecked after it expires, and a newer observation is picked up', async () => {
+  let clock = 0, calls = 0
+  let next = series(700)
+  let release!: () => void
+  const gate = new Promise<void>((done) => { release = done })
+  const loader = seriesLoader(async () => { calls++; if (calls === 1) await gate; return next }, 1000, () => clock)
+  // Two loads during a slow first request share one request.
+  const a = loader.load(), b = loader.load()
+  release()
+  assert.equal(await a, await b)
+  assert.equal(calls, 1)
+  // Still fresh: no request.
+  clock = 500
+  await loader.load()
+  assert.equal(calls, 1)
+  // Expired: asks again and gets a series with one more observation.
+  const longer = series(701)
+  next = longer
+  clock = 1500
+  const fresh = await loader.load()
+  assert.equal(calls, 2)
+  assert.equal(fresh.asOf, longer.asOf)
+  assert.equal(sameSeries(fresh, series(700)), false)
+  // A forecast made from it starts at the new last observation.
+  clearForecastCache()
+  const r = await chartForecast(fresh, '1w', async () => drift)
+  assert.equal(r.from.day, longer.asOf)
+})
+
+test('open tab: a failed refresh keeps the old copy, marked stale, and tries again next time', async () => {
+  let clock = 0, fail = false
+  const loader = seriesLoader(async () => { if (fail) throw new Error('down'); return series(700) }, 1000, () => clock)
+  const first = await loader.load()
+  fail = true
+  clock = 2000
+  const kept = await loader.load()
+  assert.equal(kept.stale, true)
+  assert.equal(kept.asOf, first.asOf)
+  fail = false
+  const back = await loader.load()
+  assert.equal(back.stale, false)
+  await assert.rejects(seriesLoader(async () => { throw new Error('down') }).load())
 })

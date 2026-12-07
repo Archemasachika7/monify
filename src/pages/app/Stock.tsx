@@ -1,9 +1,9 @@
 import { motion } from 'motion/react'
 import { ArrowLeft, Bookmark, BookmarkCheck, CandlestickChart, LineChart, Sparkles } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, type FxSeries, type MarketSource } from '../../lib/api'
-import { FORECAST_SYMBOLS, ForecastFail, HORIZONS, chartForecast, dayLabel, perUsd, type ChartForecast, type Horizon } from '../../lib/chartForecast'
+import { FORECAST_SYMBOLS, ForecastFail, HORIZONS, chartForecast, dayLabel, perUsd, sameSeries, seriesLoader, type ChartForecast, type Horizon } from '../../lib/chartForecast'
 import { browserPredict, recordText } from '../../lib/forecast'
 import { ForecastChart } from '../../components/app/ForecastChart'
 import { compactNum, exch, fmt, fmtSigned, pct, ticker, tone } from '../../lib/money'
@@ -34,6 +34,7 @@ export function Stock() {
   const [horizon, setHorizon] = useState<Horizon>('1w') // kept for this visit, even when the forecast is hidden
   useEffect(() => setShowForecast(false), [symbol])
   const fc = useFxForecast(canForecast && showForecast, horizon)
+  const dailyChart = showForecast && canForecast && !!fc.series
 
   const q = usePoll(() => api.quotes([symbol]), 8_000, [symbol])
   const ch = usePoll(() => api.chart(symbol, range), range === '1D' ? 30_000 : 300_000, [symbol, range])
@@ -104,13 +105,12 @@ export function Stock() {
           </header>
 
           <div className="px-1">
-            {showForecast && canForecast && fc.series ? <ForecastChart series={fc.series} result={fc.result ?? null} />
-              : showForecast && canForecast && !fc.fail ? <div className="grid h-[340px] place-items-center text-sm text-muted" role="status">Loading USD/INR daily reference rates…</div>
-              // If the reference rates fail, keep the normal history on screen; the summary below says why.
+            {/* The daily chart replaces the live one only once its rates have arrived. Until then, or if they fail, the live chart stays. */}
+            {dailyChart ? <ForecastChart series={fc.series!} result={fc.result ?? null} />
               : bars.length ? <LiveChart bars={bars} mode={mode} intraday={range === '1D' || range === '1W'} lines={lines} />
               : <div className="grid h-[340px] place-items-center text-sm text-muted">{ch.error || ch.data ? 'No chart data.' : 'Loading chart...'}</div>}
           </div>
-          {!(showForecast && canForecast) && bars.length > 0 && ch.data?.source && (
+          {!dailyChart && bars.length > 0 && ch.data?.source && (
             <p className="px-4 pb-2 text-xs text-muted">Chart data · {SOURCE_NAMES[ch.data.source]}</p>
           )}
 
@@ -123,6 +123,7 @@ export function Stock() {
                     {h === '1w' ? '1 week' : '1 month'}
                   </button>
                 ))}
+                {!fc.series && !fc.fail && <span role="status" className="self-center px-2 text-xs text-muted">Loading daily USD/INR rates…</span>}
               </div>
             ) : <>
             <div className="flex flex-wrap gap-0.5" role="group" aria-label="Chart range">
@@ -230,30 +231,43 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 interface FxForecast { series?: FxSeries; result?: ChartForecast; busy: boolean; fail?: { kind: ForecastFail['kind'] | 'source'; message: string }; stale: boolean; retry: () => void }
 
-let seriesJob: Promise<FxSeries> | null = null
-const loadSeries = () => {
-  seriesJob ??= api.fxUsdInr()
-  seriesJob.catch(() => { seriesJob = null })
-  return seriesJob
-}
+const daily = seriesLoader(() => api.fxUsdInr())
+const RECHECK_MS = 5 * 60 * 1000
 
 /** Loads the reference series and runs the model only after the user turns the forecast on. Late answers for an older horizon are dropped. */
 function useFxForecast(on: boolean, horizon: Horizon): FxForecast {
   const [series, setSeries] = useState<FxSeries>()
   const [state, setState] = useState<{ horizon: Horizon; result?: ChartForecast; fail?: FxForecast['fail'] } | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // While the forecast is shown, check for newer rates when the tab comes back into view and every few minutes.
+  const [tick, setTick] = useState(0)
+  const held = useRef<FxSeries | null>(null)
+  useEffect(() => {
+    if (!on) return
+    const check = () => { if (document.visibilityState === 'visible') setTick((n) => n + 1) }
+    const timer = window.setInterval(check, RECHECK_MS)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check); window.removeEventListener('focus', check) }
+  }, [on])
   useEffect(() => {
     if (!on) return
     let alive = true
-    setState({ horizon })
+    // A recheck keeps the current forecast on screen; only a new horizon starts from "loading".
+    setState((prev) => (prev?.horizon === horizon && prev.result ? prev : { horizon }))
     void (async () => {
       let data: FxSeries
-      try { data = await loadSeries() } catch {
+      try { data = await daily.load() } catch {
         if (alive) setState({ horizon, fail: { kind: 'source', message: 'The USD/INR reference rates could not be loaded. The source may be down or your connection dropped.' } })
         return
       }
       if (!alive) return
-      setSeries(data)
+      if (!held.current || !sameSeries(held.current, data)) {
+        // A newer observation: show it, and recompute from it instead of keeping the old projection.
+        if (held.current) setState({ horizon })
+        held.current = data
+        setSeries(data)
+      }
       try {
         const result = await chartForecast(data, horizon, browserPredict)
         if (alive) setState({ horizon, result })
@@ -263,7 +277,7 @@ function useFxForecast(on: boolean, horizon: Horizon): FxForecast {
       }
     })()
     return () => { alive = false }
-  }, [on, horizon, attempt])
+  }, [on, horizon, attempt, tick])
   const current = state?.horizon === horizon ? state : null
   const behind = series ? (Date.now() - Date.parse(`${series.asOf}T00:00:00Z`)) / 864e5 > 5 : false
   return {
@@ -287,7 +301,7 @@ function ForecastSummary({ fc, horizon }: { fc: FxForecast; horizon: Horizon }) 
           <p><b>{FAIL_TITLE[fc.fail.kind]}.</b> <span className="text-muted">{fc.fail.message}</span></p>
           {fc.fail.kind !== 'history' && <button onClick={fc.retry} className="min-h-11 rounded-md border border-line px-3 text-xs font-semibold hover:bg-sunk">Try again</button>}
         </div>
-      ) : !r ? (
+      ) : !fc.series ? null : !r ? (
         <p className="text-muted" role="status">Running the forecast model in your browser for {horizon === '1w' ? '1 week (5 rates)' : '1 month (21 rates)'}…</p>
       ) : (
         <>
