@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ColorType, createChart } from 'lightweight-charts'
+import { ColorType, LineStyle, createChart, type SeriesMarker, type Time } from 'lightweight-charts'
 import { api, type NseSecurity } from '../../lib/api'
-import { MARKET_SOURCE_NAMES } from '../../lib/terminalData'
+import { MARKET_SOURCE_NAMES, loadHistories } from '../../lib/terminalData'
+import { browserPredict, forecast, nextWeekdays, recordText, type Forecast } from '../../lib/forecast'
+import { structure } from '../../lib/structure'
 import { performance as stats, type DailyBar } from '../../lib/terminalMath'
 import { useHistories } from '../../lib/useHistories'
 import { usePoll } from '../../lib/usePoll'
@@ -20,9 +22,71 @@ function average(bars: DailyBar[], days: number) {
   })
 }
 
+type Chart = ReturnType<typeof createChart>
+type Candles = ReturnType<Chart['addCandlestickSeries']>
+
+// The latest swing labels, breaks of structure and open three-bar gaps over the visible range. Describes the past only.
+function drawStructure(chart: Chart, candles: Candles, bars: DailyBar[], range: number, token: (name: string) => string) {
+  const found = structure(bars)
+  const start = Math.max(0, bars.length - range)
+  const line = (color: string, from: number, to: number, value: number, style: LineStyle) => {
+    if (bars[from].day === bars[to].day) return
+    chart.addLineSeries({ color, lineWidth: 1, lineStyle: style, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+      .setData([{ time: bars[from].day, value }, { time: bars[to].day, value }])
+  }
+  const marks: SeriesMarker<Time>[] = []
+  // Only the latest few, so a small pane stays readable.
+  for (const swing of found.swings.filter((s) => s.index >= start && s.label).slice(-10)) {
+    marks.push({ time: bars[swing.index].day, position: swing.high ? 'aboveBar' : 'belowBar', shape: 'circle', size: 0, color: token('--muted'), text: swing.label })
+  }
+  for (const item of found.breaks.filter((b) => b.index >= start).slice(-4)) {
+    line(token('--ink'), item.from, item.index, item.level, LineStyle.Dotted)
+    marks.push({ time: bars[item.index].day, position: item.up ? 'aboveBar' : 'belowBar', shape: item.up ? 'arrowUp' : 'arrowDown', color: token('--accent'), text: item.choch ? 'CHoCH' : 'BOS' })
+  }
+  const open = found.gaps.filter((gap) => gap.state !== 'filled' && gap.index >= start).slice(-6)
+  for (const gap of open) {
+    line(token('--warn'), gap.index - 2, bars.length - 1, gap.top, LineStyle.Dashed)
+    line(token('--warn'), gap.index - 2, bars.length - 1, gap.bottom, LineStyle.Dashed)
+  }
+  marks.sort((a, b) => String(a.time).localeCompare(String(b.time)))
+  candles.setMarkers(marks)
+}
+
+const STEPS = 20
+
+interface ModelState { symbol: string; busy?: boolean; result?: Forecast & { from: string; close: number }; error?: string }
+
+/** MODEL – FORECAST: loads five years of daily closes and runs the model in the browser, only when turned on. */
+function useForecast(symbol: string, on: boolean) {
+  const [state, setState] = useState<ModelState | null>(null)
+  useEffect(() => {
+    if (!on) return
+    let alive = true
+    setState({ symbol, busy: true })
+    void (async () => {
+      try {
+        const { histories } = await loadHistories([symbol], '5YD')
+        const bars = histories[0]?.bars
+        if (!bars?.length) throw new Error(`No long daily history for ${symbol}.`)
+        const result = await forecast(bars.map((bar) => bar.close), STEPS, await browserPredict())
+        const last = bars[bars.length - 1]
+        if (alive) setState({ symbol, result: { ...result, from: last.day, close: last.close } })
+      } catch (e) {
+        if (alive) setState({ symbol, error: e instanceof Error ? e.message : 'The forecast could not be made.' })
+      }
+    })()
+    return () => { alive = false }
+  }, [symbol, on])
+  return on && state?.symbol === symbol ? state : null
+}
+
 export function PriceChart({ symbol }: { symbol: string }) {
   const state = useHistories(symbol)
   const [range, setRange] = useState(126)
+  const [marks, setMarks] = useState(true)
+  const [modelOn, setModelOn] = useState(false)
+  const model = useForecast(symbol, modelOn)
+  const guess = model?.result
   const box = useRef<HTMLDivElement>(null)
   const bars = state?.histories[0]?.bars
 
@@ -42,8 +106,9 @@ export function PriceChart({ symbol }: { symbol: string }) {
     })
     const up = token('--up')
     const down = token('--down')
-    chart.addCandlestickSeries({ upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false })
-      .setData(bars.map((bar) => ({ time: bar.day, open: bar.open, high: bar.high, low: bar.low, close: bar.close })))
+    const candles = chart.addCandlestickSeries({ upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false })
+    candles.setData(bars.map((bar) => ({ time: bar.day, open: bar.open, high: bar.high, low: bar.low, close: bar.close })))
+    if (marks) drawStructure(chart, candles, bars, range, token)
     if (bars.some((bar) => bar.volume > 0)) {
       const volume = chart.addHistogramSeries({ priceScaleId: 'volume', priceFormat: { type: 'volume' }, color: token('--line'), priceLineVisible: false, lastValueVisible: false })
       chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } })
@@ -53,9 +118,22 @@ export function PriceChart({ symbol }: { symbol: string }) {
       chart.addLineSeries({ color: token(name), lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
         .setData(average(bars, days))
     }
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - range), to: bars.length + 2 })
+    let ahead = 2
+    if (guess) {
+      // Drawn after the last candle: the model's line dashed, the range of its past misses dotted. No green or red.
+      const days = nextWeekdays(guess.from, guess.middle.length)
+      const from = { time: guess.from, value: guess.close }
+      const draw = (values: number[], style: LineStyle, color: string, width: 1 | 2) =>
+        chart.addLineSeries({ color, lineWidth: width, lineStyle: style, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+          .setData([from, ...values.map((value, i) => ({ time: days[i], value }))])
+      draw(guess.high, LineStyle.Dotted, token('--muted'), 1)
+      draw(guess.low, LineStyle.Dotted, token('--muted'), 1)
+      draw(guess.middle, LineStyle.Dashed, token('--ink'), 2)
+      ahead = guess.middle.length + 2
+    }
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - range), to: bars.length + ahead })
     return () => chart.remove()
-  }, [bars, range])
+  }, [bars, range, marks, guess])
 
   if (!state) return <Empty busy>Loading {symbol}…</Empty>
   if (state.error || !bars) return <Empty>{state.error}</Empty>
@@ -71,13 +149,26 @@ export function PriceChart({ symbol }: { symbol: string }) {
           <b>{show(last.close)}</b>
           {previous && <Change value={(last.close / previous.close - 1) * 100} />}
         </p>
+        <label className="desk-muted flex items-center gap-1.5 text-xs">
+          <input type="checkbox" checked={marks} onChange={(event) => setMarks(event.target.checked)} />Structure
+        </label>
+        <label className="desk-muted flex items-center gap-1.5 text-xs" title="A small open model (IBM Granite TTM-r2) guesses the next 20 trading days from the last 512 closes. It runs in your browser. Often wrong; never advice.">
+          <input type="checkbox" checked={modelOn} onChange={(event) => setModelOn(event.target.checked)} />MODEL – FORECAST
+        </label>
         <Choice label="Chart range" value={range} options={RANGES} onChange={setRange} />
       </div>
       <ul className="desk-legend">
         {AVERAGES.map(({ days, token }) => (
           <li key={days}><svg width="16" height="8" aria-hidden><line x1="0" x2="16" y1="4" y2="4" stroke={`var(${token})`} strokeWidth="2" /></svg>{days}-day average</li>
         ))}
+        {marks && <li title="Swing highs and lows (HH, HL, LH, LL), closes past the last swing (BOS with the trend, CHoCH against it) and three-bar gaps still open">HH/HL swings, BOS/CHoCH, open gaps</li>}
+        {guess && <li><svg width="16" height="8" aria-hidden><line x1="0" x2="16" y1="4" y2="4" stroke="var(--ink)" strokeWidth="2" strokeDasharray="4 3" /></svg>Model’s guess, with the range of its past misses (dotted)</li>}
       </ul>
+      {model?.busy && <p className="desk-note" role="status">Running the forecast model in your browser…</p>}
+      {model?.error && <p className="desk-note" role="alert">{model.error}</p>}
+      {guess && (
+        <p className="desk-note"><b>A model’s guess from past prices — often wrong. Practice only, not advice.</b> {recordText(guess.record, guess.middle.length)}</p>
+      )}
       <div ref={box} className="min-h-[180px] flex-1" role="img" aria-label={`${symbol} daily candles, last close ${show(last.close)}`} />
       {summary && (
         <Stats items={[
@@ -87,7 +178,7 @@ export function PriceChart({ symbol }: { symbol: string }) {
           ['Sharpe, zero rate', summary.sharpe === null ? '—' : summary.sharpe.toFixed(2), 'Past return per unit of risk, assuming a 0% risk-free rate'],
         ]} />
       )}
-      <Note>Completed sessions through {last.day}{source ? ` from ${MARKET_SOURCE_NAMES[source]}` : ''}. Returns exclude reinvested dividends.</Note>
+      <Note>Completed sessions through {last.day}{source ? ` from ${MARKET_SOURCE_NAMES[source]}` : ''}. Returns exclude reinvested dividends.{marks ? ' Structure marks describe what price already did; a swing is only known two bars later.' : ''}</Note>
     </div>
   )
 }

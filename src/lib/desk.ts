@@ -2,7 +2,7 @@
 import { parseSymbol } from './terminalMath'
 import { UNIVERSES } from './terminalData'
 
-export type PanelCode = 'MON' | 'MAP' | 'GP' | 'DES' | 'VOL' | 'DIST' | 'MC' | 'PAIR' | 'CORR' | 'OV'
+export type PanelCode = 'MON' | 'MAP' | 'GP' | 'DES' | 'VOL' | 'DIST' | 'MC' | 'PAIR' | 'CORR' | 'MOOD' | 'SECT' | 'OV' | 'NEWS' | 'ASK'
 export type LinkCode = 'SCAN' | 'COMP' | 'RISK' | 'LAB' | 'NOTE' | 'EVT' | 'TRADE'
 export type DeskMarket = 'IN' | 'US'
 
@@ -16,7 +16,11 @@ export const PANELS: { code: PanelCode; name: string; about: string; scope: 'mar
   { code: 'MC', name: 'Scenarios', about: '4,000 paths resampled from real trading days', scope: 'stock' },
   { code: 'PAIR', name: 'Pairs', about: 'Cointegration test, hedge ratio and spread z-score', scope: 'stock' },
   { code: 'CORR', name: 'Correlation', about: 'Clustered correlations across a market sample', scope: 'market' },
+  { code: 'MOOD', name: 'Market mood', about: 'Index trend, directness, daily range and fear gauge against the last year', scope: 'market' },
+  { code: 'SECT', name: 'Sectors', about: 'Sector indices against the main index over a day, week or month', scope: 'market' },
   { code: 'OV', name: 'Option value', about: 'Black-Scholes price, Greeks and implied volatility', scope: 'stock' },
+  { code: 'NEWS', name: 'News', about: 'Recent headlines for this stock from the server’s news service (off by default)', scope: 'stock' },
+  { code: 'ASK', name: 'Ask', about: 'An AI helper that explains this stock’s chart and news. Never advice (off by default)', scope: 'stock' },
 ]
 
 export const LINKS: { code: LinkCode; name: string; tab?: string }[] = [

@@ -18,6 +18,8 @@ import { INDICES, chart, normSymbol, quote, quotes, search } from './market'
 import { OrderConflict, TradeError, cancelOrder, matchOpen, placeOrder, portfolio, resetDemo, setupDemo } from './trading'
 import { authorizesCron, clientAddress, loginLimiter } from './requestGuards'
 import { ForecastError, forecastConfig, hostedForecast } from './forecastApi'
+import { NewsError, news, newsProvider } from './news'
+import { AssistantError, MAX_QUESTION, ask, assistantConfig } from './assistant'
 
 type Env = { Variables: { user: User } }
 export const app = new Hono<Env>()
@@ -26,7 +28,7 @@ app.use('*', secureHeaders({
   crossOriginEmbedderPolicy: false,
   contentSecurityPolicyReportOnly: {
     defaultSrc: ["'self'"], baseUri: ["'self'"], objectSrc: ["'none'"], frameAncestors: ["'none'"],
-    formAction: ["'self'"], scriptSrc: ["'self'"], workerSrc: ["'self'"],
+    formAction: ["'self'"], scriptSrc: ["'self'", "'wasm-unsafe-eval'"], workerSrc: ["'self'"],
     styleSrc: ["'self'", 'https://fonts.googleapis.com'], styleSrcAttr: ["'unsafe-inline'"],
     fontSrc: ["'self'", 'https://fonts.gstatic.com'], imgSrc: ["'self'", 'data:'],
     connectSrc: ["'self'", 'https://api.github.com'],
@@ -47,7 +49,9 @@ function throttled(c: Context) {
 }
 
 // Which AI features this server allows. Holds no secrets, so the public setup guide can use it.
-app.get('/api/setup', async (c) => c.json({ mcp: mcpMode(), downloads: await listDownloads() }))
+app.get('/api/setup', async (c) => c.json({
+  mcp: mcpMode(), downloads: await listDownloads(), news: newsProvider() !== null, assistant: assistantConfig() !== null,
+}))
 app.get('/downloads/:file', async (c) => await readDownload(c.req.param('file')) ?? c.text('This download is not available.', 404))
 // Uses API tokens only, never the login cookie.
 app.all('/mcp', handleMcp)
@@ -169,6 +173,43 @@ authed.post('/tokens', async (c) => {
 })
 authed.delete('/tokens/:id', async (c) =>
   (await revokeToken(c.get('user').id, Number(c.req.param('id'))) ? c.json({ ok: true }) : bad(c, 'Token not found.', 404)))
+
+// Headlines for one stock. Off unless the owner sets MONIFY_NEWS_KEY; see server/news.ts for the terms.
+authed.get('/news', async (c) => {
+  const symbol = normSymbol(c.req.query('symbol') ?? '')
+  if (!symbol) return bad(c, 'Choose a stock first.')
+  try { return c.json(await news(symbol)) } catch (e) {
+    if (e instanceof NewsError && !newsProvider()) return c.json({ error: e.message, off: true }, 503)
+    console.error('[news]', (e as Error).message)
+    return c.json({ error: 'News is unavailable right now. Try again in a few minutes.' }, 502)
+  }
+})
+
+// The side bot. Off unless MONIFY_AI_* are set. It only ever sees public facts, never the account.
+const limitAssistant = loginLimiter(4096, 20, 60 * 60_000)
+authed.post('/assistant', async (c) => {
+  const config = assistantConfig()
+  if (!config) return c.json({ error: 'The AI helper is off on this server.', off: true }, 503)
+  const b = await body(c)
+  const symbol = normSymbol(String(b.symbol ?? ''))
+  if (!symbol) return bad(c, 'Choose a stock first.')
+  const question = String(b.question ?? '').trim()
+  if (!question) return bad(c, 'Type a question first.')
+  if (question.length > MAX_QUESTION) return bad(c, `Keep questions under ${MAX_QUESTION} characters.`)
+  const wait = limitAssistant(`user:${c.get('user').id}`)
+  if (wait) { c.header('Retry-After', String(wait)); return bad(c, 'That is 20 questions this hour. Try again later.', 429) }
+  const [bars, info, headlines] = await Promise.all([
+    chart(symbol, '1y').then((r) => r.bars).catch(() => []),
+    quote(symbol).catch(() => null),
+    newsProvider() ? news(symbol).then((r) => r.items).catch(() => []) : Promise.resolve([]),
+  ])
+  try {
+    return c.json(await ask(config, { symbol, name: info?.name, currency: info?.currency, bars, headlines }, question))
+  } catch (e) {
+    if (e instanceof AssistantError) return c.json({ error: e.message }, 502)
+    throw e
+  }
+})
 
 authed.post('/account/reset', async (c) => { await resetDemo(c.get('user').id); return c.json({ ok: true }) })
 

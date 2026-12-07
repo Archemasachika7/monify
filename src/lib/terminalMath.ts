@@ -8,7 +8,7 @@ const dateFormat = {
   IN: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }),
   US: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }),
 }
-const indiaIndices = new Set(['^NSEI', '^NSEBANK', '^BSESN'])
+const indiaIndices = new Set(['^NSEI', '^NSEBANK', '^BSESN', '^INDIAVIX'])
 const sessionsPerYear = 252
 
 export function parseSymbol(value: string) {
@@ -17,7 +17,7 @@ export function parseSymbol(value: string) {
 }
 
 export function marketOf(symbol: string): Market {
-  return /\.(NS|BO)$/.test(symbol) || indiaIndices.has(symbol) ? 'IN' : 'US'
+  return /\.(NS|BO)$/.test(symbol) || indiaIndices.has(symbol) || symbol.startsWith('^CNX') ? 'IN' : 'US'
 }
 
 export function validEventDay(value: string) {

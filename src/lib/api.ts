@@ -46,7 +46,10 @@ export interface NseSecurity {
 
 export type TokenScope = 'read' | 'watchlist' | 'paper'
 export type McpMode = 'off' | 'read' | 'paper'
-export interface Setup { mcp: McpMode; downloads: Partial<Record<'windows' | 'android' | 'mac', { url: string; bytes: number }>> }
+export interface Setup { mcp: McpMode; downloads: Partial<Record<'windows' | 'android' | 'mac', { url: string; bytes: number }>>; news?: boolean; assistant?: boolean }
+export interface Headline { title: string; source: string; at: string; url: string }
+export interface NewsReply { symbol: string; provider: string; items: Headline[]; note?: string }
+export interface AssistantReply { answer: string; footer: string; model: string }
 export interface ApiToken { id: number; name: string; hint: string; scopes: TokenScope[]; created_at: string; expires_at: string; last_used_at: string | null }
 
 export class ApiError extends Error {
@@ -79,6 +82,8 @@ export const api = {
   nseOverview: () => req<NseOverview>('/nse/overview'),
   nseSecurity: (symbol: string) => req<NseSecurity>(`/nse/security?symbol=${encodeURIComponent(symbol)}`),
   setup: () => req<Setup>('/setup'),
+  news: (symbol: string) => req<NewsReply>(`/news?symbol=${encodeURIComponent(symbol)}`),
+  ask: (symbol: string, question: string) => req<AssistantReply>('/assistant', { method: 'POST', json: { symbol, question } }),
   tokens: () => req<{ mcp: McpMode; tokens: ApiToken[] }>('/tokens'),
   createToken: (b: { name: string; days: number; scopes: TokenScope[] }) => req<{ token: string; item: ApiToken }>('/tokens', { method: 'POST', json: b }),
   revokeToken: (id: number) => req(`/tokens/${id}`, { method: 'DELETE' }),

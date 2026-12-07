@@ -3,17 +3,20 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import '../../desk.css'
 import { Brand } from '../../components/Brand'
+import { IndexTicker } from '../../components/IndexTicker'
 import { Monitor, TurnoverMap, type NseFeed } from '../../components/desk/MarketPanels'
 import { CorrPanel, OptionPanel, PairPanel, ScenarioPanel, TailPanel, VolPanel } from '../../components/desk/QuantPanels'
 import { SymbolAvatar } from '../../components/app/Spark'
 import { PriceChart, Snapshot } from '../../components/desk/SecurityPanels'
+import { MoodPanel, SectorPanel } from '../../components/desk/MoodPanels'
+import { AskPanel, NewsPanel } from '../../components/desk/NewsPanels'
 import { Change, Empty } from '../../components/desk/ui'
 import { api, type SearchResult } from '../../lib/api'
 import {
   applyPanel, defaultPeer, isPanel, LINKS, PANELS, parseCommand, readWorkspace,
   type LinkCode, type Pane, type Workspace,
 } from '../../lib/desk'
-import { parseSymbol } from '../../lib/terminalMath'
+import { marketOf, parseSymbol } from '../../lib/terminalMath'
 import { usePoll } from '../../lib/usePoll'
 
 const STORE = 'monify-desk-v1'
@@ -116,7 +119,7 @@ export function Desk() {
         <button type="button" className="desk-icon" aria-label="Commands and shortcuts" title="Commands and shortcuts (?)" onClick={() => help.current?.showModal()}><CircleHelp size={18} aria-hidden /></button>
       </header>
 
-      <Tape feed={feed} />
+      <IndexTicker />
       <div className="desk-main">
         <Watchlist active={current.symbol} onPick={pick} />
         <main className="desk-work">
@@ -160,7 +163,11 @@ function PaneBody({ pane, feed, onPick }: { pane: Pane; feed: NseFeed; onPick: (
     case 'MC': return <ScenarioPanel symbol={pane.symbol} />
     case 'PAIR': return <PairPanel symbol={pane.symbol} peer={pane.peer} />
     case 'CORR': return <CorrPanel symbol={pane.symbol} onPick={onPick} />
+    case 'MOOD': return <MoodPanel symbol={pane.symbol} />
+    case 'SECT': return <SectorPanel symbol={pane.symbol} onPick={onPick} />
     case 'OV': return <OptionPanel symbol={pane.symbol} />
+    case 'NEWS': return <NewsPanel symbol={pane.symbol} />
+    case 'ASK': return <AskPanel symbol={pane.symbol} />
     default: return <Empty>Choose a panel from the menu above.</Empty>
   }
 }
@@ -170,7 +177,7 @@ function PaneFrame({ index, pane, focused, full, single, onFocus, onEdit, onFull
   onFocus: () => void; onEdit: (change: Partial<Pane>) => void; onFull: () => void; children: ReactNode
 }) {
   const meta = PANELS.find((panel) => panel.code === pane.code)!
-  const symbol = meta.scope === 'market' ? (pane.code === 'CORR' ? short(pane.symbol) : 'NSE')
+  const symbol = meta.scope === 'market' ? (pane.code === 'CORR' ? short(pane.symbol) : pane.code === 'MOOD' || pane.code === 'SECT' ? (marketOf(pane.symbol) === 'IN' ? 'NIFTY' : 'S&P 500') : 'NSE')
     : pane.code === 'PAIR' ? `${short(pane.symbol)} / ${short(pane.peer || defaultPeer(pane.symbol))}` : short(pane.symbol)
   return (
     <section className={`desk-pane${focused ? ' is-focused' : ''}`} aria-label={`Pane ${index + 1}: ${meta.name}, ${symbol}`}
@@ -306,30 +313,6 @@ function CommandLine({ inputRef, onRun, message, onEdit, context }: {
 }
 
 // ── surrounding chrome ──
-
-/** Without the NSE feed, show the index quotes used in the rest of the app. */
-function AppIndices() {
-  const { data, error } = usePoll(() => api.indices(), 30_000)
-  if (!data) return <div className="desk-tape">{error ? 'Index quotes are unavailable. They will retry shortly.' : 'Loading index quotes…'}</div>
-  return (
-    <div className="desk-tape" role="region" aria-label="Market summary" tabIndex={0}>
-      {data.indices.map(({ symbol, label, quote }) => (
-        <span key={symbol}><b>{label}</b> {quote ? <>{plain.format(quote.price)} <Change value={quote.changePct} /></> : 'Unavailable'}</span>
-      ))}
-    </div>
-  )
-}
-
-function Tape({ feed }: { feed: NseFeed }) {
-  if (!feed.data) return feed.error ? <AppIndices /> : <div className="desk-tape">Loading indices…</div>
-  return (
-    <div className="desk-tape" role="region" aria-label="Market summary" tabIndex={0}>
-      {[...feed.data.indices, ...(feed.data.vix ? [feed.data.vix] : [])].map((item) => (
-        <span key={item.name}><b>{item.name}</b> {plain.format(item.last)} <Change value={item.changePct} /></span>
-      ))}
-    </div>
-  )
-}
 
 function Watchlist({ active, onPick }: { active: string; onPick: (symbol: string) => void }) {
   const { data, error } = usePoll(() => api.watchlist(), 20_000)
