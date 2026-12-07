@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { ArrowLeft, ArrowRight, Calculator, Coins, FileSearch, FlaskConical, ListOrdered, Scale, Sigma, Target } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Calculator, CandlestickChart, Coins, FileSearch, FlaskConical, Layers, ListOrdered, Scale, Sigma, SquareDashed, Target } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { rise, stagger } from '../../lib/motion'
 import { load } from '../../lib/gym'
@@ -10,6 +10,8 @@ import { MarketMaking } from '../../components/gym/MarketMaking'
 import { Kelly } from '../../components/gym/Kelly'
 import { Overfit } from '../../components/gym/Overfit'
 import { OrderBookReplay } from '../../components/gym/OrderBookReplay'
+import { Rotation } from '../../components/gym/Rotation'
+import { GapStudy, SwingQuiz } from '../../components/gym/ChartReading'
 
 // Quant Gym: drills for the thinking skills trading firms test for.
 const DRILLS = [
@@ -27,6 +29,12 @@ const DRILLS = [
     blurb: 'You have a 60/40 edge on a coin. Choose how much to bet and watch over-betting wipe out an edge.' },
   { id: 'overfitting', title: 'Overfitting lab', trains: 'Backtest discipline, multiple testing', icon: FlaskConical, el: Overfit,
     blurb: 'Search 160 trading rules on a random market. The best one looks great, until it meets data it has not seen.' },
+  { id: 'rotation', title: 'Portfolio rotation', trains: 'Concentration, turnover, luck across markets', icon: Layers, el: Rotation,
+    blurb: 'Hold the top few of 30 made-up stocks, rebalance on a schedule and pay costs. Then run the same rule on 30 markets.' },
+  { id: 'swings', title: 'Swing reading', trains: 'Higher highs, lower lows, confirmation delay', icon: CandlestickChart, el: SwingQuiz,
+    blurb: 'Label the newest swing on a random chart as a higher or lower high or low, then see every label.' },
+  { id: 'gaps', title: 'Gap study', trains: 'Base rates, telling patterns from chance', icon: SquareDashed, el: GapStudy,
+    blurb: 'Guess how often three-bar gaps fill, then check the answer on 200 random charts.' },
 ] as const
 
 function savedPractice() {
@@ -34,6 +42,7 @@ function savedPractice() {
   const puzzles = Object.keys(load('puzzles.status', {})).length
   const mental = Object.values(load<Record<string, number>>('math.best', {}))
   const calibration = load<number[]>('calib.history', [])
+  const swingScore = load('swing.score', { right: 0, asked: 0 })
   return {
     'order-book': '',
     'market-making': games ? `${games} ${games === 1 ? 'game' : 'games'} played` : '',
@@ -42,6 +51,9 @@ function savedPractice() {
     calibration: calibration.length ? `Last round: ${calibration[calibration.length - 1]} / 10 in range` : '',
     kelly: '',
     overfitting: '',
+    rotation: '',
+    swings: swingScore.asked ? `${swingScore.right} / ${swingScore.asked} right` : '',
+    gaps: '',
   }
 }
 
@@ -68,7 +80,7 @@ export function Gym() {
     <motion.div variants={stagger(3, 0.05)} initial="hidden" animate="show" className="mx-auto max-w-5xl space-y-6 sm:space-y-8">
       <motion.header variants={rise} className="flex flex-wrap items-end justify-between gap-4 pt-2 sm:pt-4">
         <div><h1 className="page-title">Quant Gym</h1>
-        <p className="mt-2 max-w-xl text-sm text-muted">Seven drills for quantitative trading, from interview puzzles to order execution.</p></div>
+        <p className="mt-2 max-w-xl text-sm text-muted">Ten drills for quantitative trading, from interview puzzles to order execution.</p></div>
         <Link to="/app/gym/order-book" className="inline-flex min-h-11 items-center gap-2 rounded-md main-action px-3 text-sm font-semibold">Replay an order book <ArrowRight size={16} aria-hidden /></Link>
       </motion.header>
 
