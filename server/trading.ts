@@ -2,6 +2,7 @@
 // The host scales to zero (no background workers), so pending orders are matched lazily:
 // every time a user's portfolio/orders are read, open orders are re-checked against live quotes.
 import { db, dbTransaction } from './db'
+import { charges } from '../src/lib/charges'
 import { normSymbol, quote, quotes, type Quote } from './market'
 
 export const START_CASH: Record<string, number> = { INR: 1_000_000, USD: 10_000 }
@@ -13,21 +14,8 @@ export const DEFAULT_WATCHLIST = [
 export class TradeError extends Error {}
 export class OrderConflict extends TradeError {}
 
-// Approximate delivery-trade charges. India: STT 0.1% both sides, exchange 0.00297%, SEBI, GST on fees,
-// stamp duty 0.015% on buys, DP charge on sells; zero brokerage. US: zero commission, tiny SEC fee on sells.
-export function charges(currency: string, side: string, value: number) {
-  if (currency === 'INR') {
-    const stt = value * 0.001
-    const exch = value * 0.0000297
-    const sebi = value * 0.000001
-    const gst = (exch + sebi) * 0.18
-    const stamp = side === 'BUY' ? value * 0.00015 : 0
-    const dp = side === 'SELL' ? 15.93 : 0
-    return round(stt + exch + sebi + gst + stamp + dp)
-  }
-  return side === 'SELL' ? round(value * 0.0000278) : 0
-}
-const round = (v: number) => Math.round(v * 100) / 100
+// Charges live in src/lib/charges.ts, so script backtests cost trades the same way.
+export { charges }
 
 // One matching pass per user at a time (single instance host), so cash can't be double-spent.
 const locks = new Map<number, Promise<unknown>>()

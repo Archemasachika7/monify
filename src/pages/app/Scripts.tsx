@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { api, ApiError, type Script } from '../../lib/api'
 import { fmt, fmtSigned, pct, ticker, tone } from '../../lib/money'
 import { rise, stagger } from '../../lib/motion'
-import { BAR_SIZES, finishedBars, runInTurn, sendOnce, type backtestStrategy, type BarSize, type decide } from '../../lib/strategy'
+import { BAR_SIZES, finishedBars, flipBars, IN_SAMPLE, runInTurn, sendOnce, type backtestStrategy, type BarSize, type decide } from '../../lib/strategy'
 import { marketOf } from '../../lib/terminalMath'
 import { SymbolSearch } from '../../components/app/SymbolSearch'
 import { toast } from '../../components/app/Toast'
@@ -17,7 +17,8 @@ const Editor = lazy(() => import('../../components/app/CodeEditor'))
 const TEMPLATES: Record<string, string> = {
   'SMA crossover': `// Buy when the fast average crosses above the slow one, sell when it crosses below.
 // Runs once per finished bar. Orders trade at the next price, not at ctx.price.
-// ctx: price, closes[], position {qty, avg}, waiting {buy, sell}, cash, state{}, buy(qty), sell(qty), log(...)
+// ctx: price, closes[], position {qty, avg}, waiting {buy, sell}, cash, state{}, buy(qty, {stop, target}), sell(qty), log(...)
+// A stop and target are optional. Backtests use them (stop checked first); live runs do not place them yet.
 // helpers: sma(arr,n), ema(arr,n), rsi(arr,n), highest(arr,n), lowest(arr,n)
 function onTick(ctx) {
   const fast = sma(ctx.closes, 5)
@@ -46,6 +47,22 @@ function onTick(ctx) {
     ctx.log('RSI', r.toFixed(1), ctx.price < pos.avg * 0.92 ? 'stop-loss hit' : 'target hit', ': sell')
   }
 }`,
+  'Breakout, stop and 2R target': `// Buy a 20-bar breakout with a stop under the 10-bar low and a target two times the risk (2R).
+// The backtest checks the stop before the target inside each bar, and fills a gap through the stop at the open.
+// Results are shown in R: +2R is a full target, -1R a full stop.
+function onTick(ctx) {
+  const c = ctx.closes
+  if (c.length < 21 || ctx.position.qty > 0) return
+  const prior = c.slice(0, -1)
+  if (ctx.price > highest(prior, 20)) {
+    const stop = lowest(prior, 10)
+    const risk = ctx.price - stop
+    if (risk <= 0) return
+    const qty = Math.floor((ctx.cash * 0.3) / ctx.price)
+    ctx.buy(qty, { stop, target: ctx.price + 2 * risk })
+    ctx.log('Breakout, stop', stop.toFixed(2), 'target', (ctx.price + 2 * risk).toFixed(2))
+  }
+}`,
   '20-bar breakout': `// Buy a breakout above the 20-bar high; exit below the 10-bar low (a classic Turtle-style rule).
 function onTick(ctx) {
   const c = ctx.closes
@@ -60,7 +77,7 @@ function onTick(ctx) {
 }
 
 interface Log { t: string; text: string; kind: 'info' | 'trade' | 'err' }
-type BT = ReturnType<typeof backtestStrategy> & { start: number; currency: string; symbol: string; bars: BarSize }
+type BT = ReturnType<typeof backtestStrategy> & { start: number; currency: string; symbol: string; bars: BarSize; flipped: boolean }
 type Reply = { type: 'ready' } | ({ type: 'tick' } & ReturnType<typeof decide>) | ({ type: 'backtest' } & ReturnType<typeof backtestStrategy>) | { type: 'error'; message: string }
 /** True if an order may have reached the server, but no clear answer came back. */
 const unsure = (e: unknown) => !(e instanceof ApiError) || e.status >= 500
@@ -78,6 +95,8 @@ export function Scripts() {
   const [size, setSize] = useState<BarSize>('day')
   const [logs, setLogs] = useState<Log[]>([])
   const [bt, setBt] = useState<BT | null>(null)
+  // Runs the same long-only rules on the chart turned upside down, to see how they would do as shorts.
+  const [flip, setFlip] = useState(false)
   const [testing, setTesting] = useState(false)
   const worker = useRef<Worker | null>(null)
   const halt = useRef<(() => void) | null>(null)
@@ -227,9 +246,9 @@ export function Scripts() {
       if (past.length < 2) throw new Error('There are not enough finished price bars to test this stock.')
       const currency = quotes[0]?.currency ?? (marketOf(symbol) === 'IN' ? 'INR' : 'USD')
       const cash = currency === 'INR' ? 1_000_000 : 10_000
-      const res = await ask(w, { type: 'backtest', code: cur.code, bars: past, cash, currency }, 10)
+      const res = await ask(w, { type: 'backtest', code: cur.code, bars: flip ? flipBars(past) : past, cash, currency }, 10)
       if (res.type !== 'backtest') return
-      setBt({ ...res, start: cash, currency, symbol, bars })
+      setBt({ ...res, start: cash, currency, symbol, bars, flipped: flip })
       res.logs.slice(0, 40).forEach((l) => log(l))
     } catch (e) { toast.err((e as Error).message) } finally { w.terminate(); setTesting(false) }
   }
@@ -281,6 +300,9 @@ export function Scripts() {
                 className="min-h-10 rounded-md border border-line bg-panel px-2 py-2 text-sm">
                 {(Object.keys(BAR_SIZES) as BarSize[]).map((key) => <option key={key} value={key}>{BAR_SIZES[key].label}</option>)}
               </select>
+              <label className="flex min-h-10 items-center gap-2 rounded-md border border-line bg-panel px-2 text-sm" title="Runs your rules on the chart turned upside down, which tests them as shorts">
+                <input type="checkbox" checked={flip} onChange={(e) => { setFlip(e.target.checked); setBt(null) }} disabled={testing} /> Flipped chart
+              </label>
               <select value={every} onChange={(e) => setEvery(Number(e.target.value) as 15)} disabled={running} aria-label="Check interval"
                 className="rounded-md border border-line bg-panel px-2 py-2 text-sm">
                 {INTERVALS.map((s) => <option key={s} value={s}>check every {s}s</option>)}
@@ -304,7 +326,7 @@ export function Scripts() {
 
           {bt && (
             <section className="card p-4">
-              <h2 className="text-sm font-semibold">Backtest: {ticker(bt.symbol)}, {BAR_SIZES[bt.bars].period}</h2>
+              <h2 className="text-sm font-semibold">Backtest: {ticker(bt.symbol)}, {BAR_SIZES[bt.bars].period}{bt.flipped ? ', flipped chart (tests the rules as shorts)' : ''}</h2>
               <dl className="mt-3 grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
                 <div><dt className="text-xs text-muted">Strategy return</dt><dd className={`num text-lg font-bold ${tone(ret)}`}>{pct(ret)}</dd></div>
                 <div><dt className="text-xs text-muted">Buy & hold</dt><dd className={`num text-lg font-bold ${tone(bt.buyHold)}`}>{pct(bt.buyHold)}</dd></div>
@@ -312,6 +334,14 @@ export function Scripts() {
                 <div><dt className="text-xs text-muted">Trades</dt><dd className="num text-lg font-bold">{bt.trades.length}</dd></div>
                 <div><dt className="text-xs text-muted">Win rate</dt><dd className="num text-lg font-bold">{closed.length ? `${Math.round((wins / closed.length) * 100)}%` : '—'}</dd></div>
               </dl>
+              {(bt.split || bt.avgR != null) && (
+                <dl className="mt-3 grid grid-cols-2 gap-4 border-t border-line pt-3 text-sm sm:grid-cols-4">
+                  {bt.split && <div title="The first part of the period, where a script is usually written and tuned"><dt className="text-xs text-muted">First {Math.round(IN_SAMPLE * 100)}% (in-sample)</dt><dd className={`num font-bold ${tone(bt.split.inSample)}`}>{pct(bt.split.inSample)}</dd></div>}
+                  {bt.split && <div title="The last part, which tuning did not see. If it is much worse, the rules were probably fitted to the past"><dt className="text-xs text-muted">Last {Math.round((1 - IN_SAMPLE) * 100)}% (unseen)</dt><dd className={`num font-bold ${tone(bt.split.outOfSample)}`}>{pct(bt.split.outOfSample)}</dd></div>}
+                  {bt.avgR != null && <div title="Average result per trade, measured in units of the money risked between entry and stop"><dt className="text-xs text-muted">Average per trade</dt><dd className={`num font-bold ${tone(bt.avgR)}`}>{bt.avgR >= 0 ? '+' : ''}{bt.avgR.toFixed(2)}R</dd></div>}
+                  {bt.avgR != null && <div><dt className="text-xs text-muted">Trades with a stop</dt><dd className="num font-bold">{bt.rTrades}</dd></div>}
+                </dl>
+              )}
               {bt.trades.length > 0 && (
                 <ul className="mt-3 max-h-40 space-y-1 overflow-auto border-t border-line pt-3 text-xs">
                   {bt.trades.map((t, i) => (
@@ -320,13 +350,15 @@ export function Scripts() {
                       <b className={t.side === 'BUY' ? 'text-accent' : 'text-down'}>{t.side}</b>
                       <span>{t.qty} @ {fmt(t.price, bt.currency)}</span>
                       {t.pnl != null && <span className={tone(t.pnl)}>{fmtSigned(t.pnl, bt.currency)}</span>}
+                      {t.r != null && <span className={tone(t.r)}>{t.r >= 0 ? '+' : ''}{t.r.toFixed(2)}R</span>}
+                      {t.reason && <span className="text-muted">{t.reason === 'gap' ? 'gap through stop' : t.reason}</span>}
                     </li>
                   ))}
                 </ul>
               )}
               {bt.skipped > 0 && <p className="mt-3 text-xs text-muted">{bt.skipped} {bt.skipped === 1 ? 'order was' : 'orders were'} skipped because there was not enough cash or too few shares. A live run would refuse {bt.skipped === 1 ? 'it' : 'them'} too.</p>}
               {bt.unfilled > 0 && <p className="mt-3 text-xs text-muted">The last bar created {bt.unfilled} {bt.unfilled === 1 ? 'order' : 'orders'}, but there is no next price yet.</p>}
-              <p className="mt-3 text-xs text-muted">Each order trades at the next bar's opening price, with estimated costs. Live prices and costs will differ. Past results do not predict future returns.</p>
+              <p className="mt-3 text-xs text-muted">Each order trades at the next bar's opening price and pays the same estimated charges as a demo order. Stops are checked before targets inside a bar, and a gap through a stop fills at the open. Live prices and costs will differ. Past results do not predict future returns.</p>
               {bt.currency === 'INR' && closed.length > 0 && (
                 <div className="mt-4">
                   <KeepCard heading="What you’d actually keep from this test"

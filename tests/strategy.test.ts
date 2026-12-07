@@ -4,7 +4,8 @@ import test from 'node:test'
 import type { Bar } from '../src/lib/api'
 import { estimate } from '../src/lib/gmp'
 import { normal, rng } from '../src/lib/gym'
-import { backtestStrategy, decide, finishedBars, helpers, MAX_SHARES, runInTurn, sendOnce, type OnTick, type Tick } from '../src/lib/strategy'
+import { backtestStrategy, decide, finishedBars, flipBars, helpers, MAX_SHARES, runInTurn, sendOnce, type OnTick, type Tick } from '../src/lib/strategy'
+import { charges } from '../src/lib/charges'
 import { performance, type DailyBar } from '../src/lib/terminalMath'
 import { walkForward } from '../src/lib/walkForward'
 
@@ -66,11 +67,15 @@ test('backtests trade at the next open, and changing later prices never changes 
     assert.equal(trade.price, bars[i].open)
     // The signal came from the two finished bars before this trade.
     assert.equal(bars[i - 1].close < bars[i - 2].close, trade.side === 'BUY')
-    cash += trade.side === 'BUY' ? -trade.qty * trade.price * 1.0012 : trade.qty * trade.price * 0.9988
+    const value = trade.qty * trade.price
+    cash += trade.side === 'BUY' ? -(value + charges('INR', 'BUY', value)) : value - charges('INR', 'SELL', value)
     qty += trade.side === 'BUY' ? trade.qty : -trade.qty
   }
   assert.ok(Math.abs(result.final.value - (cash + qty * bars[249].close)) < 1e-6)
-  assert.ok(Math.abs(result.buyHold - (bars[249].close / (bars[1].open * 1.0012) - 1) * 100) < 1e-9)
+  const units = 1_000_000 / bars[1].open
+  const back = units * bars[249].close - charges('INR', 'SELL', units * bars[249].close)
+  assert.ok(Math.abs(result.buyHold - (back / (1_000_000 + charges('INR', 'BUY', 1_000_000)) - 1) * 100) < 1e-9)
+  assert.ok(result.split && Number.isFinite(result.split.inSample) && Number.isFinite(result.split.outOfSample))
 
   const changed = bars.map((bar, i) => (i < 150 ? bar : { ...bar, open: bar.open * 3, close: bar.close * 3 }))
   const early = (trades: typeof result.trades) => trades.filter((trade) => trade.time < bars[150].time)
@@ -183,4 +188,56 @@ test('IPO factors always add up to the estimate, even at its limits', () => {
     assert.ok(result.gainPct >= -30 && result.gainPct <= 150)
   }
   assert.equal(estimate(cases[2]).gainPct, 150)
+})
+
+type Bracketed = { buy: (n: number, exit?: { stop?: number; target?: number }) => void; position: { qty: number } }
+const once = (exit: { stop?: number; target?: number }) => {
+  let done = false
+  return (value: unknown) => { const ctx = value as Bracketed; if (!done && !ctx.position.qty) { done = true; ctx.buy(10, exit) } }
+}
+
+test('a bar that reaches both the stop and the target counts as a stop, and R measures the loss', () => {
+  const bars = [
+    { time: 0, open: 100, high: 101, low: 99, close: 100 },
+    { time: 1, open: 100, high: 101, low: 99, close: 100 },
+    { time: 2, open: 100, high: 115, low: 90, close: 100 },
+  ]
+  const result = backtestStrategy(once({ stop: 95, target: 110 }), bars, 10_000, 'USD')
+  const exit = result.trades.find((trade) => trade.side === 'SELL')
+  assert.equal(exit?.reason, 'stop')
+  assert.equal(exit?.price, 95)
+  assert.ok(exit?.r != null && Math.abs(exit.r - -1) < 0.01)
+})
+
+test('a gap through the stop fills at the open, not at the stop', () => {
+  const bars = [
+    { time: 0, open: 100, high: 101, low: 99, close: 100 },
+    { time: 1, open: 100, high: 101, low: 99, close: 100 },
+    { time: 2, open: 80, high: 85, low: 78, close: 82 },
+  ]
+  const exit = backtestStrategy(once({ stop: 95 }), bars, 10_000, 'USD').trades.find((trade) => trade.side === 'SELL')
+  assert.equal(exit?.reason, 'gap')
+  assert.equal(exit?.price, 80)
+  assert.ok(exit?.r != null && exit.r < -3.9)
+})
+
+test('a target is taken when the stop is not touched, and stops above the fill are ignored', () => {
+  const bars = [
+    { time: 0, open: 100, high: 101, low: 99, close: 100 },
+    { time: 1, open: 100, high: 101, low: 99, close: 100 },
+    { time: 2, open: 101, high: 112, low: 100, close: 111 },
+  ]
+  const won = backtestStrategy(once({ stop: 95, target: 110 }), bars, 10_000, 'USD').trades.find((trade) => trade.side === 'SELL')
+  assert.equal(won?.reason, 'target')
+  assert.ok(won?.r != null && Math.abs(won.r - 2) < 0.01)
+  const odd = backtestStrategy(once({ stop: 105 }), bars, 10_000, 'USD').trades
+  assert.equal(odd.filter((trade) => trade.side === 'SELL').length, 0)
+})
+
+test('a flipped chart turns each rise into an equal fall in percent', () => {
+  const bars = [{ time: 0, open: 100, high: 110, low: 90, close: 105 }, { time: 1, open: 105, high: 121, low: 100, close: 120 }]
+  const flipped = flipBars(bars)
+  assert.ok(Math.abs(flipped[1].close / flipped[0].close - bars[0].close / bars[1].close) < 1e-12)
+  assert.ok(flipped[0].high! >= flipped[0].open && flipped[0].low! <= flipped[0].open)
+  assert.deepEqual(flipBars(flipped).map((bar) => Math.round(bar.close * 1e9) / 1e9), bars.map((bar) => bar.close))
 })
