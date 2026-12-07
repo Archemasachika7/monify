@@ -6,8 +6,8 @@ The website does not build or load this folder. It uses only the finished files 
 
 | Composition | Size | Used for | Finished files |
 |---|---|---|---|
-| `wide` | 1920×1080 | Screens wider than 620 px | `monify-wide.mp4`, `monify-wide-scroll.mp4`, `monify-wide.jpg`, `monify-wide-start.jpg` |
-| `tall` | 1080×1350 | Screens up to 620 px | `monify-tall.mp4`, `monify-tall-scroll.mp4`, `monify-tall.jpg`, `monify-tall-start.jpg` |
+| `wide` | 1920×1080 | Screens wider than 620 px | `kellyos-wide.mp4`, `kellyos-wide-scroll.mp4`, `kellyos-wide.jpg`, `kellyos-wide-start.jpg` |
+| `tall` | 1080×1350 | Screens up to 620 px | `kellyos-tall.mp4`, `kellyos-tall-scroll.mp4`, `kellyos-tall.jpg`, `kellyos-tall-start.jpg` |
 
 ## Change the film
 
@@ -15,8 +15,8 @@ The Remotion packages in `package.json` are not installed here. **Ask the owner 
 
 ```powershell
 npx remotion studio src/index.ts
-npx remotion render src/index.ts wide out/monify-wide.mp4
-npx remotion render src/index.ts tall out/monify-tall.mp4
+npx remotion render src/index.ts wide out/kellyos-wide.mp4
+npx remotion render src/index.ts tall out/kellyos-tall.mp4
 ```
 
 Before replacing the files in `public/film`:

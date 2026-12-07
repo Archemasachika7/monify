@@ -59,7 +59,7 @@ export function FilmTravel() {
       <div ref={track} className="film-track">
         <div className="film-view">
           <motion.div className="film-plate" data-tall={tall} style={{ transform }}>
-            <video key={shape.name} ref={video} src={`/film/monify-${shape.name}-scroll.mp4`} poster={`/film/monify-${shape.name}-start.jpg`}
+            <video key={shape.name} ref={video} src={`/film/kellyos-${shape.name}-scroll.mp4`} poster={`/film/kellyos-${shape.name}-start.jpg`}
               width={shape.width} height={shape.height} muted playsInline preload="none"
               onLoadedData={seek} onSeeked={seek}
               aria-label="KellyOS film" aria-describedby="landing-film-description" />

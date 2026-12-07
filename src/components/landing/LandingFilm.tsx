@@ -46,7 +46,7 @@ export function LandingFilm() {
           <p>It asks one question and grows one tree. The film is 24 seconds long, with no sound and made-up prices.</p>
         </div>
         <div className="landing-film">
-          <video ref={video} src={`/film/monify-${shape.name}.mp4`} poster={`/film/monify-${shape.name}.jpg`}
+          <video ref={video} src={`/film/kellyos-${shape.name}.mp4`} poster={`/film/kellyos-${shape.name}.jpg`}
             width={shape.width} height={shape.height} muted loop playsInline preload="none"
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
             aria-label="KellyOS film" aria-describedby="landing-film-description" />

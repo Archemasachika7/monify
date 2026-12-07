@@ -61,34 +61,43 @@
   border-radius: 1.7rem;
   pointer-events: none;
 }
+/* The practice index looks like a small trading terminal: dark panel, monospace figures, lime line. */
 .practice-preview {
-  position: relative;
-  background: var(--market-panel);
-  border: 1px solid var(--market-rule);
-  border-radius: 1.05rem;
+  position: relative; overflow: hidden;
+  --pp-bg: #0d1912; --pp-panel: #14261c; --pp-rule: #2a4535; --pp-ink: #eef5e4; --pp-mist: #9fb5a3; --pp-up: #43d695; --pp-down: #ff8c84;
+  color: var(--pp-ink); background: var(--pp-bg); border: 1px solid var(--pp-rule); border-radius: 6px;
 }
-.practice-preview-cap, .practice-preview-content, .practice-preview-stats { padding-inline: clamp(.85rem, 2.2vw, 1.55rem); }
-.practice-preview-cap { display: flex; align-items: center; gap: .7rem; border-bottom: 1px solid var(--market-rule); padding-block: .85rem; }
-.practice-preview-cap strong { display: block; font-size: .92rem; }
-.practice-preview-note, .practice-preview-unit, .practice-preview-axis, .practice-preview-stats dt { font-size: .72rem; color: var(--market-mist); }
+.practice-preview .num { font-family: "IBM Plex Mono", var(--font-mono); font-variant-numeric: tabular-nums; }
+.practice-preview-cap, .practice-preview-content, .practice-preview-stats { padding-inline: clamp(.85rem, 2.2vw, 1.4rem); }
+.practice-preview-cap { display: flex; align-items: center; gap: .65rem; border-bottom: 1px solid var(--pp-rule); padding-block: .75rem; background: var(--pp-panel); }
+.practice-preview-cap strong { display: block; font-size: .9rem; letter-spacing: -.01em; }
+.practice-preview-note, .practice-preview-axis, .practice-preview-stats dt { font-size: .7rem; color: var(--pp-mist); }
+.practice-preview-axis, .practice-preview-stats dt { font-family: "IBM Plex Mono", var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
 .practice-preview-note { display: block; }
-.practice-preview-icon { display: grid; place-items: center; flex: 0 0 2.35rem; height: 2.35rem; border-radius: .55rem; color: var(--market-blue); background: var(--market-panel); }
-.practice-preview-unit { margin-left: auto; text-align: right; }
+.practice-preview-icon { display: grid; place-items: center; flex: 0 0 2.1rem; height: 2.1rem; border-radius: 4px; color: #20251f; background: var(--signal); }
+.practice-preview-unit { margin-left: auto; padding: .15rem .45rem; border: 1px solid var(--pp-rule); border-radius: 3px; font-size: .68rem; color: var(--signal); letter-spacing: .04em; }
 .practice-preview-content { padding-block: .85rem; }
 .practice-preview-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .45rem; }
-.practice-preview-values { display: flex; align-items: baseline; gap: .55rem; }
-.practice-preview-values > span { font-size: clamp(1.65rem, 3.5vw, 2.6rem); letter-spacing: -.07em; font-weight: 600; line-height: 1.15; }
-.practice-preview-values > strong { color: var(--market-blue); font-size: .8rem; }
-.practice-preview-ranges { display: flex; gap: .15rem; border: 1px solid var(--market-rule); border-radius: .6rem; padding-inline: .15rem; }
-.practice-preview-ranges button { min-width: 2.125rem; min-height: 2.7rem; border-radius: .45rem; color: var(--market-mist); font-size: .75rem; font-weight: 600; cursor: pointer; }
-.practice-preview-ranges button:hover { background: var(--market-panel); }
-.practice-preview-ranges button[aria-pressed="true"] { background: var(--market-rule); color: var(--market-ink); }
-.practice-preview-chart { margin-block: .9rem .35rem; }
-.practice-preview-axis { display: flex; justify-content: space-between; padding-top: .35rem; border-top: 1px solid var(--market-rule); }
-.practice-preview-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; border-top: 1px solid var(--market-rule); }
-.practice-preview-stats > div { padding-block: .7rem; }
-.practice-preview-stats > div + div { border-left: 1px solid var(--market-rule); padding-left: .85rem; }
-.practice-preview-stats dd { font-weight: 600; font-size: .92rem; }
+.practice-preview-values { display: flex; align-items: baseline; gap: .6rem; }
+.practice-preview-values > span { font-size: clamp(1.6rem, 3.3vw, 2.4rem); letter-spacing: -.04em; font-weight: 500; line-height: 1.15; }
+.practice-preview-values > strong { color: var(--pp-up); font-size: .8rem; font-weight: 500; }
+.practice-preview-values > strong[data-down] { color: var(--pp-down); }
+.practice-preview-ranges { display: flex; border: 1px solid var(--pp-rule); border-radius: 4px; overflow: hidden; }
+.practice-preview-ranges button { min-width: 2.75rem; min-height: 2.5rem; color: var(--pp-mist); font: 500 .72rem "IBM Plex Mono", var(--font-mono); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.practice-preview-ranges button + button { border-left: 1px solid var(--pp-rule); }
+.practice-preview-ranges button:hover { background: var(--pp-panel); color: var(--pp-ink); }
+.practice-preview-ranges button[aria-pressed="true"] { background: var(--signal); color: #20251f; }
+.practice-preview-ranges button:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+.practice-preview-chart {
+  margin-block: 1.75rem .35rem;
+  background-image: linear-gradient(var(--pp-panel) 1px, transparent 1px), linear-gradient(90deg, var(--pp-panel) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.practice-preview-axis { display: flex; justify-content: space-between; padding-top: .35rem; border-top: 1px solid var(--pp-rule); }
+.practice-preview-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; border-top: 1px solid var(--pp-rule); background: var(--pp-panel); }
+.practice-preview-stats > div { padding-block: .65rem; }
+.practice-preview-stats > div + div { border-left: 1px solid var(--pp-rule); padding-left: .85rem; }
+.practice-preview-stats dd { font-weight: 500; font-size: .9rem; }
 
 .landing-tape { background: var(--panel); border-bottom: 1px solid var(--line); }
 .landing-tape-layout { display: flex; align-items: center; gap: 1.15rem; overflow-x: auto; min-height: 3.75rem; scrollbar-width: thin; }

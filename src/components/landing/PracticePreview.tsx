@@ -23,22 +23,22 @@ export function PracticePreview() {
     <div className="practice-stage">
       <figure className="practice-preview" aria-labelledby="practice-chart-title">
         <figcaption className="practice-preview-cap">
-          <span className="practice-preview-icon"><CandlestickChart size={19} aria-hidden /></span>
-          <span><strong id="practice-chart-title">KellyOS practice index</strong><span className="practice-preview-note">Fictional market data</span></span>
-          <span className="practice-preview-unit">Index points</span>
+          <span className="practice-preview-icon"><CandlestickChart size={17} aria-hidden /></span>
+          <span><strong id="practice-chart-title">KellyOS practice index</strong><span className="practice-preview-note">Fictional market data · index points</span></span>
+          <span className="practice-preview-unit num" aria-hidden>KOS·SIM</span>
         </figcaption>
         <div className="practice-preview-content">
           <div className="practice-preview-summary">
             <div aria-live="polite" className="practice-preview-values">
               <span className="num">{format(last.close)}</span>
-              <strong className="num">{change >= 0 ? '+' : ''}{change.toFixed(2)}%</strong>
+              <strong className="num" data-down={change < 0 || undefined}><span aria-hidden>{change >= 0 ? '▲ ' : '▼ '}</span>{change >= 0 ? '+' : '−'}{Math.abs(change).toFixed(2)}%</strong>
             </div>
             <div role="group" aria-label="Number of sessions" className="practice-preview-ranges">
-              {WINDOWS.map((value) => <button key={value} type="button" aria-label={`${value} sessions`} aria-pressed={value === window} onClick={() => setWindow(value)}>{value}</button>)}
+              {WINDOWS.map((value) => <button key={value} type="button" aria-label={`${value} sessions`} aria-pressed={value === window} onClick={() => setWindow(value)}>{value}S</button>)}
             </div>
           </div>
           <div className="practice-preview-chart">
-            <AreaChart key={window} points={points} up={change >= 0} tone="dark" accent="#6fcdf8" height={184} label="Fictional KellyOS practice index" format={format} timeFormat={session} />
+            <AreaChart key={window} points={points} up={change >= 0} tone="dark" accent="#dfe650" height={184} label="Fictional KellyOS practice index" format={format} timeFormat={session} />
           </div>
           <div className="practice-preview-axis"><span>{session(first.time)}</span><span>{session(last.time)}</span></div>
         </div>
