@@ -2,7 +2,7 @@
   "appId": "app.monify.test",
   "appName": "Monify Test",
   "webDir": "www",
-  "backgroundColor": "#0b1530",
+  "backgroundColor": "#0b1610",
   "server": {
     "url": "http://127.0.0.1:8793",
     "appStartPath": "/app",
