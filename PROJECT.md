@@ -54,6 +54,7 @@ Native apps: see [native/README.md](native/README.md). Use `cargo build --offlin
 The server offers an installer only when its file exists in the downloads folder:
 - locally, the folder is `.data/downloads`;
 - in the Docker image it is `release-downloads/`, through `MONIFY_DOWNLOADS`.
+- Antideploy refuses any single file over 28 MB, so each installer goes there in pieces: `split -b 25m -d -a 1 --numeric-suffixes=1 Monify-android.apk Monify-android.apk.part`. The server joins `.part1`, `.part2`, … back into one download (`server/downloads.ts`).
 
 Git ignores that folder. Before each upload, copy in the newest builds under these names:
 - `Monify-windows-setup.exe`, from `native/target/release/monify.exe`;
