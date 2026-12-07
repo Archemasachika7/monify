@@ -570,3 +570,19 @@
 .forecast-tip span { color: var(--muted); }
 .forecast-summary { min-height: 9.5rem; }
 @media (prefers-reduced-motion: reduce) { .forecast-future.forecast-reveal { animation: none; clip-path: none; } }
+/* The floating Forecast button on stock pages: bottom right, above the phone tab bar. */
+.forecast-dock { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 4.75rem); z-index: 28; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; }
+.forecast-dock > * { pointer-events: auto; }
+@media (min-width: 1024px) { .forecast-dock { right: 1.5rem; bottom: 1.5rem; } }
+.forecast-dock-button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: 0 .9rem 0 .8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: .8rem; font-weight: 600; box-shadow: 0 8px 22px rgb(0 0 0 / .16); }
+.forecast-dock-button:hover { background: var(--sunk); }
+.forecast-dock-button.is-on { border-color: var(--ink); background: var(--ink); color: var(--panel); }
+.forecast-dock-button.is-on svg { color: var(--signal, #dfe650); }
+.forecast-dock-state { padding: .1rem .45rem; border-radius: 999px; background: var(--sunk); color: var(--muted); font: 500 10px "IBM Plex Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: .04em; }
+.forecast-dock-button.is-on .forecast-dock-state { background: color-mix(in srgb, var(--panel) 16%, transparent); color: var(--panel); }
+.forecast-dock-panel { width: min(20rem, calc(100vw - 2rem)); padding: .9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: 0 14px 36px rgb(0 0 0 / .2); transform-origin: bottom right; }
+.forecast-switch { position: relative; width: 2.25rem; height: 1.3rem; border-radius: 999px; background: var(--line); transition: background .18s; }
+.forecast-switch > span { position: absolute; top: .15rem; left: .15rem; width: 1rem; height: 1rem; border-radius: 999px; background: var(--panel); box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+.forecast-switch.is-on { background: var(--ink); }
+.forecast-switch.is-on > span { transform: translateX(.95rem); background: var(--signal, #dfe650); }
+@media (prefers-reduced-motion: reduce) { .forecast-switch, .forecast-switch > span { transition: none; } }

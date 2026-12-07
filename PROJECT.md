@@ -29,7 +29,7 @@ Nothing in KellyOS places real trades or moves real money. The name comes from t
 | Market ticker | Moving strip with Nifty 50, Sensex, Bank Nifty, S&P 500, Nasdaq and USD/INR on every app page | `src/components/IndexTicker.tsx`, `server/market.ts` |
 | Desk | Terminal-style workspace with a command line (`TCS VOL`), panes and news | `src/pages/app/Desk.tsx` |
 | Charges and tax | "What you'd actually keep" after Indian brokerage, STT, fees and tax | `src/lib/keep.ts`, `native/engine/src/keep.rs` |
-| Forecast | 1-week and 1-month **simulated** paths, clearly marked as not advice | `server/forecastApi.ts`, `tools/forecast/` |
+| Forecast | 1-week and 1-month **simulated** paths on every stock page, clearly marked as not advice. A floating Forecast button sets on/off, Quick (IBM Granite TTM in the browser) or Detailed (the hosted model; falls back to Quick when none is set up), saved per stock in the browser | `src/components/app/ForecastDock.tsx`, `src/lib/chartForecast.ts`, `server/forecastApi.ts`, `tools/forecast/` |
 | Server | Hono on Node, Postgres in production or PGlite locally, sign-up and login, 60 orders a minute per account | `server/` |
 | AI access | MCP server with API tokens, a Claude plugin, a terminal command | `server/mcp.ts`, `plugins/monify`, `public/cli/` |
 | Rust engine | Risk, volatility, scenarios, options, pairs, charges; it matches the TypeScript results | `native/engine/` |

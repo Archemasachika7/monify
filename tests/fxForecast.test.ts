@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseRates, resetFxCache, usdInrReference } from '../server/fxReference'
-import { ForecastFail, cacheKey, chartForecast, clearForecastCache, sameSeries, seriesFingerprint, seriesLoader } from '../src/lib/chartForecast'
+import { ForecastFail, cacheKey, chartForecast, clearForecastCache, hostedChartForecast, priceFormat, sameSeries, seriesFingerprint, seriesLoader, type HostedFetch } from '../src/lib/chartForecast'
 import { daysNeeded, HORIZON, type Predict } from '../src/lib/forecast'
 import type { FxSeries } from '../src/lib/api'
 
@@ -154,4 +154,46 @@ test('open tab: a failed refresh keeps the old copy, marked stale, and tries aga
   const back = await loader.load()
   assert.equal(back.stale, false)
   await assert.rejects(seriesLoader(async () => { throw new Error('down') }).load())
+})
+
+// ── Detailed: the server's hosted model ──
+
+test('detailed forecast: maps the server reply, starts from its last close, and is cached', async () => {
+  clearForecastCache()
+  const s = series(700)
+  const steps = 5
+  let calls = 0
+  const median = Array.from({ length: steps }, (_, i) => 81 + i / 10)
+  const reply = { model: 'amazon/chronos-bolt-small', from: { close: 80.5, time: Date.UTC(2024, 11, 6) / 1000 }, median, low: median.map((v) => v - 1), high: median.map((v) => v + 1) }
+  const ask: HostedFetch = async (symbol, horizon) => { calls++; assert.equal(symbol, 'INR=X'); assert.equal(horizon, '1w'); return { status: 200, body: reply } }
+  const r = await hostedChartForecast(s, '1w', ask)
+  assert.equal(r.depth, 'detailed')
+  assert.equal(r.model, 'amazon/chronos-bolt-small')
+  assert.deepEqual(r.from, { day: '2024-12-06', close: 80.5 })
+  assert.equal(r.days.length, steps)
+  assert.ok(r.days[0] > r.from.day)
+  assert.deepEqual(r.middle, median)
+  assert.equal(r.record, null)
+  assert.ok(r.key.startsWith('hosted|'))
+  await hostedChartForecast(s, '1w', ask)
+  assert.equal(calls, 1)
+})
+
+test('detailed forecast: no server is a "setup" failure; bad answers and lost connections are told apart', async () => {
+  clearForecastCache()
+  const s = series(700)
+  await assert.rejects(hostedChartForecast(s, '1w', async () => ({ status: 503, body: { setup: false, error: 'off' } })), (e) => e instanceof ForecastFail && e.kind === 'setup')
+  await assert.rejects(hostedChartForecast(s, '1w', async () => ({ status: 502, body: { error: 'upstream' } })), (e) => e instanceof ForecastFail && e.kind === 'model' && e.message === 'upstream')
+  await assert.rejects(hostedChartForecast(s, '1w', async () => ({ status: 200, body: { median: [1, 2] } })), (e) => e instanceof ForecastFail && e.kind === 'model')
+  await assert.rejects(hostedChartForecast(s, '1w', async () => { throw new Error('offline') }), (e) => e instanceof ForecastFail && e.kind === 'connection')
+  // A failure is not cached: the next try asks again.
+  const ok = await hostedChartForecast(s, '1w', async () => ({ status: 200, body: { model: 'm', median: [81, 81, 81, 81, 81], low: null, high: null } }))
+  assert.equal(ok.low, null)
+  assert.deepEqual(ok.from, s.points[s.points.length - 1]) // no "from" in the reply: starts at the series' last point
+})
+
+test('prices: USD/INR in rupees per dollar, stocks in their own currency', () => {
+  assert.equal(priceFormat('INR=X')(83.456), '₹83.46')
+  assert.equal(priceFormat('RELIANCE.NS', 'INR')(123456.7), '₹1,23,456.70')
+  assert.equal(priceFormat('AAPL', 'USD')(1234.5), '$1,234.50')
 })

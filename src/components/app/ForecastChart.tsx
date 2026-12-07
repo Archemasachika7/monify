@@ -1,19 +1,24 @@
-// The main chart while "Show forecast" is on: daily reference rates, then the simulated future.
+// The main chart while the forecast is on: daily closes (or USD/INR reference rates), then the simulated future.
 // History is drawn by Lightweight Charts. The median, range and "Last observation" marker are an SVG
 // layer on top, placed with the chart's own coordinates, so they can be revealed left to right once.
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from 'motion/react'
 import { createChart, type IChartApi, type ISeriesApi, type Time } from 'lightweight-charts'
-import type { FxSeries } from '../../lib/api'
-import { dayLabel, perUsd, type ChartForecast } from '../../lib/chartForecast'
+import { dayLabel, perUsd, type ChartForecast, type DailySeries } from '../../lib/chartForecast'
 
 const css = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim()
-const SHOWN = 66 // about three months of weekday rates to the left of the forecast, so the future has room
+const SHOWN = 66 // about three months of weekdays to the left of the forecast, so the future has room
 
 interface Overlay { width: number; height: number; median: string; band: string | null; markerX: number }
 interface Tip { x: number; y: number; day: string; future: boolean; value: number; low?: number; high?: number }
 
-export function ForecastChart({ series, result, height = 340 }: { series: FxSeries; result: ChartForecast | null; height?: number }) {
+export function ForecastChart({ series, result, height = 340, format = perUsd, pastLabel = 'Reference' }: {
+  series: DailySeries; result: ChartForecast | null; height?: number
+  /** How prices are written in the tooltip. */
+  format?: (value: number) => string
+  /** The tooltip's word for a past value: "Reference" for USD/INR, "Close" for a stock. */
+  pastLabel?: string
+}) {
   const box = useRef<HTMLDivElement>(null)
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [tip, setTip] = useState<Tip | null>(null)
@@ -117,9 +122,9 @@ export function ForecastChart({ series, result, height = 340 }: { series: FxSeri
           style={{ left: Math.max(4, Math.min(tip.x + 12, (overlay?.width ?? 320) - 190)), top: Math.max(tip.y - 64, 4) }}>
           <b>{dayLabel(tip.day)}{tip.future ? ' (approx.)' : ''}</b>
           {tip.future ? <>
-            <span>Median {perUsd(tip.value)}</span>
-            {tip.low !== undefined && tip.high !== undefined ? <span>Range {perUsd(tip.low)}–{perUsd(tip.high)}</span> : <span>Range unavailable</span>}
-          </> : <span>Reference {perUsd(tip.value)}</span>}
+            <span>Median {format(tip.value)}</span>
+            {tip.low !== undefined && tip.high !== undefined ? <span>Range {format(tip.low)}–{format(tip.high)}</span> : <span>Range unavailable</span>}
+          </> : <span>{pastLabel} {format(tip.value)}</span>}
         </div>
       )}
     </div>
