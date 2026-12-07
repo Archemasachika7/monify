@@ -27,7 +27,7 @@ My task for you: <write the task here>
 - Paper-trading app with virtual money for Indian (NSE/BSE) and US stocks, plus strategy scripts, backtests and quant practice.
 - **Web:** React 19, Vite, Tailwind 4. **Server:** Hono, with PGlite locally or Postgres.
 - **Windows app:** native Rust with egui, in `native/desktop/`. It is not a web view.
-- **Android:** Rust build through Capacitor.
+- **Android:** two test apps. The new one (`native/android`) runs the same Rust/egui app as Windows natively, with no web view; build it with `native/android/build-apk.sh`. The older one is a Capacitor web view in `apps/android`.
 
 ## Commands
 
@@ -76,7 +76,10 @@ export PATH="$HOME/.cargo/bin:$(echo "$PATH" | tr ':' '\n' | grep -viE '^/c/MinG
 - **Windows tests:** keep test windows off-screen and use a temporary `APPDATA` folder. Never use the owner's mouse, keyboard or clipboard.
 - **Commits:** Claude's commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
-## Open work (as of 2 December 2026)
+## Open work (as of 4 December 2026)
+
+- **Native motion:** `native/MOTION_STORY.md` ("Paper, Ink, Promise") is built on Windows and Android: launch film, auth note, 3D wallet film, three promises and the interactive tour. Branch `feature/native-login-zoom`, not committed. Not done from the plan: haptics, reduced-motion detection, the logout film.
+- **Native Android:** built and run on an emulator only, not on a real phone. Workspace tools are Windows-only.
 
 - **Windows app:** check stone light mode, the loading candles and the fades, then run clippy and a release build.
 - **Logo.dev:** the owner must replace the secret key.
