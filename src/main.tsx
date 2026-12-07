@@ -10,6 +10,7 @@ import { Nav } from './components/Nav'
 import { Landing } from './pages/Landing'
 import { AuthPage } from './pages/Auth'
 import { Callback } from './pages/Callback'
+import { ErrorPage, NotFound } from './pages/NotFound'
 import { RequireAuth } from './components/app/AppShell'
 import { Toaster } from './components/app/Toast'
 
@@ -46,6 +47,7 @@ createRoot(document.getElementById('root')!).render(
     <MotionConfig reducedMotion="user">
       <AuthProvider>
         <BrowserRouter>
+          <ErrorPage>
           <Suspense fallback={<Loading />}>
             <Routes>
               <Route element={<Public />}>
@@ -70,13 +72,15 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="desk" element={<Desk />} />
                 <Route path="connect" element={<Connect />} />
                 <Route path="vault" element={<Vault />} />
+                <Route path="*" element={<NotFound />} />
               </Route>
               <Route path="/dashboard" element={<RequireAuth />}>
                 <Route index element={<Analysis />} />
               </Route>
-              <Route element={<Public />}><Route path="*" element={<Landing />} /></Route>
+              <Route element={<Public />}><Route path="*" element={<NotFound />} /></Route>
             </Routes>
           </Suspense>
+          </ErrorPage>
           <Toaster />
         </BrowserRouter>
       </AuthProvider>

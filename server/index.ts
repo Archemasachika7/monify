@@ -177,7 +177,15 @@ authed.get('/orders', async (c) => {
   await matchOpen(uid)
   return c.json({ orders: await db('SELECT * FROM orders WHERE user_id=$1 ORDER BY id DESC LIMIT 300', [uid]) })
 })
+// Each account may place or cancel up to 60 orders a minute, so a runaway script cannot flood the server.
+const limitOrders = loginLimiter(4096, 60, 60_000)
+function orderFlood(c: Context<Env>) {
+  const wait = limitOrders(`user:${c.get('user').id}`)
+  if (wait) c.header('Retry-After', String(wait))
+  return wait > 0
+}
 authed.post('/orders', async (c) => {
+  if (orderFlood(c)) return bad(c, 'Too many orders in a minute. Wait a moment.', 429)
   const b = await body(c)
   const clientId = z.uuid().optional().safeParse(b.clientId)
   if (!clientId.success) return bad(c, 'clientId must be a UUID.')
@@ -194,6 +202,7 @@ authed.post('/orders', async (c) => {
   }
 })
 authed.delete('/orders/:id', async (c) => {
+  if (orderFlood(c)) return bad(c, 'Too many orders in a minute. Wait a moment.', 429)
   try { await cancelOrder(c.get('user').id, Number(c.req.param('id'))); return c.json({ ok: true }) }
   catch (e) { if (e instanceof TradeError) return bad(c, e.message); throw e }
 })
