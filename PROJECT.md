@@ -51,13 +51,15 @@ Native apps: see [native/README.md](native/README.md). Use `cargo build --offlin
 
 ## Downloads on the landing page
 
-The server offers an installer only when its file exists in the downloads folder:
-- locally, the folder is `.data/downloads`;
-- in the Docker image it is `release-downloads/`, through `MONIFY_DOWNLOADS`.
+The download buttons always point at this site's own `/downloads/<file>` address. The server looks for each installer in two places:
+1. **The local downloads folder** (`MONIFY_DOWNLOADS`): `.data/downloads` on your computer. Git ignores it.
+2. **The KellyOS Vercel Blob store** (`kellyos-downloads`, public, on the team "Archishman DAs' projects"). Antideploy refuses any upload over 28 MB, so the installers cannot ship with the site. The live server fetches them from the store and sends them on. Set `MONIFY_DOWNLOADS_URL=off` to stop this, or set it to another https address.
 
-Git ignores that folder. Before each upload, copy in the newest builds under these names:
+To release new builds, copy them under these names:
 - `Monify-windows-setup.exe`, from `native/target/release/monify.exe`;
 - `Monify-android.apk`, from `native/target/apk/release/Monify-native.apk`.
+
+Put them in `.data/downloads` for local use. Upload them to the Blob store with the same names (Vercel dashboard → Storage → kellyos-downloads → Browser → Upload), replacing the old ones. The site needs no new deploy: it rechecks the store every 10 minutes.
 
 Both apps connect to a KellyOS server **on the same computer** (port 8793). The landing page says this. A public download does not yet work on its own. See "Still open" below.
 
