@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react'
 import { ArrowRight, ArrowUpRight, Bookmark, Code2, Dumbbell, FlaskConical, ListOrdered, Plus, Rocket, Search, SquareTerminal, Trash2, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Fund, type Holding, type IndexItem, type WatchItem } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -80,7 +80,7 @@ export function Home() {
 
       <motion.section variants={rise} aria-labelledby="market-indices">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="market-indices" className="section-title">Market indices</h2>
+          <h2 id="market-indices" className="section-title">Markets</h2>
           <div className="flex flex-wrap gap-2">
             <MarketChip label="NIFTY 50" open={nse?.marketOpen} loading={!ix.data && !ix.error} />
             <MarketChip label="S&P 500" open={us?.marketOpen} loading={!ix.data && !ix.error} />
@@ -163,6 +163,8 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
   const positions = holdings.filter((h) => h.currency === cur).length
   const overallPct = f && f.startCash ? (f.totalPnl / f.startCash) * 100 : 0
   const investedShare = f && f.netWorth > 0 ? Math.min(100, (f.current / f.netWorth) * 100) : 0
+  // A new or just-reset account counts its practice money in once, like a deposit landing.
+  const deposit = useDeposit(!!f && positions === 0 && f.current === 0 && f.totalPnl === 0)
 
   const [range, setRange] = useState<Range>('1D')
   const b = BENCH[cur]
@@ -195,7 +197,15 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
             <AnimatePresence mode="wait">
               <motion.div key={cur} className="relative flex flex-1 flex-col"
                 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: DUR.standard, ease: EASE } }} exit={{ opacity: 0, transition: { duration: DUR.quick } }}>
-                <p className="num font-display mt-3 text-[clamp(1.6rem,max(min(10vw,2.1rem),4.6vw),3.5rem)] leading-none wrap-anywhere">{fmt(f.netWorth, cur)}</p>
+                <p className="num font-display mt-3 text-[clamp(1.6rem,max(min(10vw,2.1rem),4.6vw),3.5rem)] leading-none wrap-anywhere"><CountUp value={f.netWorth} cur={cur} run={deposit} /></p>
+                <AnimatePresence>
+                  {deposit && (
+                    <motion.p role="status" className="mt-3 inline-flex w-fit items-center gap-2 rounded-sm border border-note-line px-2 py-1 text-xs font-semibold text-note-ink"
+                      initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: { duration: DUR.standard, ease: EASE } }} exit={{ opacity: 0, transition: { duration: DUR.quick } }}>
+                      <span aria-hidden className="text-note-up">▲</span> <span className="num">{fmt(f.startCash, cur)}</span> practice money added to your wallet
+                    </motion.p>
+                  )}
+                </AnimatePresence>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
                   <span className={`num rounded-full px-2.5 py-1 font-semibold ${pill(f.totalPnl)}`}>{fmtSigned(f.totalPnl, cur)} · {pct(overallPct)}</span>
                   <span className="text-note-soft">all time</span>
@@ -250,6 +260,37 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
       </div>
     </section>
   )
+}
+
+const DEPOSIT_KEY = 'monify:deposit-shown'
+
+/** True for a few seconds the first time a fresh account is shown, and again after a reset. */
+function useDeposit(fresh: boolean) {
+  const { user } = useAuth()
+  const key = user ? `${DEPOSIT_KEY}:${user.id}` : null
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!key || !fresh) return
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1') } catch { return }
+    setOn(true)
+    const done = window.setTimeout(() => setOn(false), 4500)
+    return () => window.clearTimeout(done)
+  }, [key, fresh])
+  return on
+}
+
+/** Counts up from zero to the balance when `run` turns on; otherwise shows the balance as it is. */
+function CountUp({ value, cur, run }: { value: number; cur: Cur; run: boolean }) {
+  const reduce = useReducedMotion()
+  const [shown, setShown] = useState(value)
+  const started = useRef(false)
+  useEffect(() => {
+    if (!run || reduce || started.current) { if (!run) started.current = false; setShown(value); return }
+    started.current = true
+    const counting = animate(0, value, { duration: 0.9, ease: EASE, onUpdate: setShown })
+    return () => counting.stop()
+  }, [run, value, reduce])
+  return <>{fmt(run && !reduce ? Math.round(shown) : value, cur)}</>
 }
 
 function HeroStat({ label, value }: { label: string; value: string }) {

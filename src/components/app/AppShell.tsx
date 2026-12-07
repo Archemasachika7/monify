@@ -1,14 +1,13 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Archive } from 'lucide-react'
 import { BookOpen, Briefcase, ChartLine, Code2, Dumbbell, Ellipsis, FileSearch, LayoutGrid, ListOrdered, LogOut, Plug, Moon, RotateCcw, Rocket, SquareTerminal, Sun, Table2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
-import { pct, tone } from '../../lib/money'
 import { DUR, EASE } from '../../lib/motion'
-import { usePoll } from '../../lib/usePoll'
 import { Brand } from '../Brand'
+import { IndexTicker } from '../IndexTicker'
 import { SymbolSearch } from './SymbolSearch'
 import { toast } from './Toast'
 
@@ -48,17 +47,38 @@ export function RequireAuth() {
   return <AppShell />
 }
 
+const savedTheme = () => { try { return localStorage.getItem('theme') } catch { return null } }
+
+// Inside the app the terminal look is dark unless the person picked light. Only a toggle is saved,
+// so the landing page keeps its own default.
 function useTheme() {
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'))
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => (savedTheme() === 'light' ? 'light' : 'dark'))
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    try { localStorage.setItem('theme', theme) } catch { /* ignore */ }
     window.dispatchEvent(new Event('themechange'))
   }, [theme])
-  return [theme, () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))] as const
+  const flip = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    try { localStorage.setItem('theme', next) } catch { /* ignore */ }
+    setTheme(next)
+  }
+  return [theme, flip] as const
+}
+
+/** Dark by default on every app screen, the Desk included; back to the saved or light theme on leaving. */
+function useAppTheme() {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    if (!savedTheme()) { root.dataset.theme = 'dark'; window.dispatchEvent(new Event('themechange')) }
+    return () => {
+      root.dataset.theme = savedTheme() === 'dark' ? 'dark' : 'light'
+      window.dispatchEvent(new Event('themechange'))
+    }
+  }, [])
 }
 
 function AppShell() {
+  useAppTheme()
   const loc = useLocation()
   const reduce = useReducedMotion()
   // The Desk fills the screen and has its own navigation.
@@ -69,7 +89,7 @@ function AppShell() {
       <SideNav />
       <div className="min-w-0">
       <TopBar />
-      {loc.pathname !== "/app" && loc.pathname !== "/app/" && <IndexStrip />}
+      <IndexTicker className="bg-sunk" />
       <motion.main key={loc.pathname.split('/').slice(0, 3).join('/')}
         id="app-content" tabIndex={-1}
         initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: DUR.standard, ease: EASE } }}
@@ -120,6 +140,8 @@ function TopBar() {
   const reset = async () => {
     if (!window.confirm('Reset your demo account? All orders and holdings are cleared and cash goes back to ₹10,00,000 + $10,000.')) return
     await api.reset()
+    // Let the dashboard count the fresh practice money in again.
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('monify:deposit-shown:')) localStorage.removeItem(k) } catch { /* ignore */ }
     toast.ok('Demo account reset.')
     setMenu(false)
     window.dispatchEvent(new Event('portfolio-changed'))
@@ -167,28 +189,6 @@ function MenuBtn({ icon: Icon, onClick, children }: { icon: typeof Sun; onClick:
     <button onClick={onClick} className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left text-sm transition-colors hover:bg-sunk">
       <Icon size={15} className="text-muted" /> {children}
     </button>
-  )
-}
-
-function IndexStrip() {
-  const { data, error } = usePoll(() => api.indices(), 30_000)
-  return (
-    <div className="border-b border-line bg-sunk">
-      <div className="scroll-thin mx-auto flex max-w-[1280px] gap-6 overflow-x-auto px-3 py-2 text-xs sm:px-5">
-        {(data?.indices ?? []).map((i) => (
-          <Link key={i.symbol} to={`/app/stock/${encodeURIComponent(i.symbol)}`} className="flex shrink-0 items-center gap-2 hover:underline">
-            <span className="font-semibold">{i.label}</span>
-            {i.quote ? (
-              <>
-                <span className="num">{i.quote.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-                <span className={`num font-medium ${tone(i.quote.changePct)}`}>{pct(i.quote.changePct)}</span>
-              </>
-            ) : <span className="text-muted">Unavailable</span>}
-          </Link>
-        ))}
-        {!data && <span className="text-muted">{error ? 'Index quotes unavailable' : 'Loading index quotes…'}</span>}
-      </div>
-    </div>
   )
 }
 

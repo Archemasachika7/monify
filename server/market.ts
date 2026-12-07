@@ -118,6 +118,8 @@ const RANGES: Record<string, [string, string, number]> = {
   '1Y': ['1y', '1d', 600_000],
   '2Y': ['2y', '1d', 600_000],
   '5Y': ['5y', '1wk', 3_600_000],
+  // Daily bars over five years, for the forecast's 512-day window and its track record.
+  '5YD': ['5y', '1d', 3_600_000],
 }
 
 export function chart(symbol: string, range: string): Promise<{ bars: Bar[]; source: MarketSource }> {
@@ -163,4 +165,6 @@ export const INDICES = [
   { symbol: '^NSEBANK', label: 'BANK NIFTY' },
   { symbol: '^GSPC', label: 'S&P 500' },
   { symbol: '^IXIC', label: 'NASDAQ' },
+  // Dollar–rupee rate: how many rupees one US dollar buys.
+  { symbol: 'INR=X', label: 'USD/INR' },
 ]
