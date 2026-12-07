@@ -1,6 +1,6 @@
 # Start here: guide for any AI working on Monify
 
-Read this first. It is short on purpose. For full history read `handoff-monify.md`, for ChatGPT/Codex details read `chatgpt.md`, and for the task list read `FEATURE_PLAN.md`. If notes disagree, the newest user instruction wins, then the code itself.
+Read this first. It is short on purpose. For a one-page summary of the whole app, read `PROJECT.md`. For design ideas, read `arena.md`. For full history read `handoff-monify.md`, for ChatGPT/Codex details read `chatgpt.md`, and for the task list read `FEATURE_PLAN.md`. If notes disagree, the newest user instruction wins, then the code itself.
 
 ## Prompt to paste into a new AI chat
 
@@ -85,7 +85,7 @@ export PATH="$HOME/.cargo/bin:$(echo "$PATH" | tr ':' '\n' | grep -viE '^/c/MinG
 - **Logo.dev:** the owner must replace the secret key.
 - **Design:** the Hallmark design review findings were noted, and the owner chose not to fix them yet.
 - **Vault:** the Sepolia question is still open.
-- **Launch (7 December 2026):** read `LAUNCH-PLAN.md` first. It lists what only the owner can do (name, hosting, forecast keys, broker data permission, legal check). The app is now called **KellyOS** on every screen (renamed 7 December 2026). Internal names stay `monify`/`MONIFY_*` on purpose: settings, the Windows data folder, saved keys, download file names, the token prefix `mfy_` and crate names. The landing films in `public/film` still show the old Monify logo until they are rendered again from `video/`. Still to build: the consent step at sign-up with `/terms` and `/privacy` pages; placing orders from the Desk command line; making `src/lib/charges.ts` (exchange fee 0.00297%) use the newer rates in `src/lib/keep.ts` (0.00307%); email verification and "forgot password"; switching the Content-Security-Policy from report-only to enforced.
+- **Launch (7 December 2026):** read `LAUNCH-PLAN.md` first. It lists what only the owner can do (name, hosting, forecast keys, broker data permission, legal check). The app is now called **KellyOS** on every screen (renamed 7 December 2026). Internal names stay `monify`/`MONIFY_*` on purpose: settings, the Windows data folder, saved keys, download file names, the token prefix `mfy_` and crate names. The landing films were rendered again and are now `public/film/kellyos-*`, ending on the KellyOS logo. Still to build: the consent step at sign-up with `/terms` and `/privacy` pages; placing orders from the Desk command line; making `src/lib/charges.ts` (exchange fee 0.00297%) use the newer rates in `src/lib/keep.ts` (0.00307%); email verification and "forgot password"; switching the Content-Security-Policy from report-only to enforced.
 - **Native reduced motion:** committed. Windows reads its "Animation effects" setting, Android reads "Remove animations", and `MONIFY_REDUCED_MOTION=1` forces it. Files: `native/desktop/src/platform.rs`, `app.rs`, `lib.rs`, `promises.rs` (new third-promise wording), `native/android/src/lib.rs`.
 
 ## How to finish a task

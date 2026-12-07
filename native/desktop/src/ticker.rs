@@ -84,7 +84,7 @@ impl Ticker {
             (false, false, false) => "Delayed quotes",
             (false, false, true) => "Delayed",
         };
-        let title = painter.layout_no_wrap("Indices".into(), theme::bold(12.0), theme::ink());
+        let title = painter.layout_no_wrap("Markets".into(), theme::bold(12.0), theme::ink());
         let note = painter.layout_no_wrap(status.into(), small.clone(), theme::muted());
         let middle = rect.center().y;
         let mut x = rect.left() + 4.0;
@@ -206,7 +206,7 @@ impl Ticker {
             .collect::<Vec<_>>()
             .join(", ");
         response.widget_info(|| {
-            WidgetInfo::labeled(Role::Label, true, format!("Indices, {status}: {spoken}"))
+            WidgetInfo::labeled(Role::Label, true, format!("Markets, {status}: {spoken}"))
         });
         if response.has_focus() {
             painter.rect_stroke(
@@ -314,6 +314,10 @@ fn unix_now() -> i64 {
 /// Whether `unix` (seconds) falls inside the index's regular weekday session. Holidays are not
 /// known here, so inside these hours the strip says only that quotes are delayed.
 fn trading_hours(symbol: &str, unix: i64) -> bool {
+    // Currency pairs such as USD/INR (INR=X) trade around the clock from Monday to Friday (UTC).
+    if symbol.ends_with("=X") {
+        return (1..=5).contains(&(unix.div_euclid(86_400) + 4).rem_euclid(7));
+    }
     let us = matches!(symbol, "^GSPC" | "^IXIC" | "^DJI");
     // India keeps one offset all year. New York moves an hour for daylight saving.
     let offset = if us {
@@ -399,6 +403,11 @@ mod tests {
         // Saturday: everything closed.
         let saturday = days_from_civil(2026, 12, 5) * 86_400 + 6 * 3600;
         assert!(!trading_hours("^NSEI", saturday));
+        // USD/INR stays open on a weekday evening, after NSE has closed, and closes on Saturday.
+        let evening = days_from_civil(2026, 12, 4) * 86_400 + 14 * 3600;
+        assert!(trading_hours("INR=X", evening));
+        assert!(!trading_hours("^NSEI", evening));
+        assert!(!trading_hours("INR=X", saturday));
     }
 
     #[test]

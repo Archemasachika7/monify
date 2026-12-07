@@ -1,4 +1,45 @@
-# Monify: handover for ChatGPT
+# KellyOS (formerly Monify): handover for ChatGPT
+
+**Newest first: read [PROJECT.md](PROJECT.md) (7 December 2026).** It sums up the whole app after `feature/native-login-zoom` was merged into `main`. The app was renamed from Monify to KellyOS on 7 December 2026. Older parts of this file still say Monify.
+
+## How ChatGPT can learn this project better (7 December 2026)
+
+These steps are in order. Each one is small and checkable.
+
+1. **Read the code in this order.** It takes about an hour, and you will understand 80% of the app:
+   1. `server/index.ts` lists every route;
+   2. `server/trading.ts` handles orders and fills;
+   3. `src/lib/strategy.ts` is the script engine;
+   4. `src/lib/keep.ts` works out charges and tax;
+   5. `src/components/app/AppShell.tsx` is the app frame, theme and ticker;
+   6. `native/desktop/src/app.rs` is the Windows app.
+2. **Run it before you change it.**
+   - Commands: `npm run dev:server`, `npm run dev` and `npm test`.
+   - Sign up with a throwaway account on the test ports, not 8793. Then place one demo order and run one backtest, so you know the normal flow.
+3. **Learn the owner's taste from their words, not from guesses.** These are in `AI-START-HERE.md` ("Design rules"):
+   - no navy or amber;
+   - no gradients or glow;
+   - lime only for focus and the main action;
+   - green and red only for gains and losses;
+   - simple English;
+   - motion that "feels like a story" on the landing page, and is quick (150–250 ms) inside the app.
+4. **Keep TypeScript and Rust in step.**
+   - Charges, risk and scenarios exist in both `src/lib` and `native/engine`.
+   - Change both and run both test suites: `npm test`, then `cd native && cargo test --offline --locked --profile quick`.
+   - Never loosen a test to make it pass.
+5. **Look at the screen.**
+   - Web: take a headless screenshot after every visual change.
+   - Windows app: use an off-screen capture.
+   - Tests passing is not proof that the screen looks right.
+6. **Know the names.** The app is called KellyOS, but these keep `monify` on purpose; renaming them would break saved logins and data:
+   - `MONIFY_*` settings;
+   - the `%APPDATA%Monify` folder;
+   - the `mfy_` tokens;
+   - download file names;
+   - crate names.
+7. **Read [arena.md](arena.md)** for the design direction Claude would take next. Its first ideas are a Kelly sizer, a 60-second first trade and one design language.
+8. **Write down what you learn.** When you find a trap, add one line to `AI-START-HERE.md`, so the next AI doesn't repeat it.
+
 
 **Start with [handoff-monify.md](handoff-monify.md), written on 1 December 2026.** It has the latest state, test results, unfixed problems, skills and source links. If it differs from the older notes below, follow the report and check the code. **Never put real keys in `.env.example`. Git tracks it.**
 
@@ -24,7 +65,7 @@ This prompt is for Codex (the app, CLI or editor extension) with this folder ope
 ## Where things stand
 
 - **Branch:** `feature/price-checks-and-reports`. The last commit when this was written was `d026539`. It was on this PC only and had not been pushed. This file and its related updates to `FEATURE_PLAN.md` were not committed.
-- **Never deploy `main`.** It still turns NSE data on by default.
+- **NSE data is off by default on `main` now** (since the 7 December 2026 merge). Keep it that way. The note this replaced said `main` must never be deployed because NSE was on.
 - **Working now:**
   - the website and Desk
   - the MCP server, with API tokens
