@@ -8,6 +8,8 @@ export interface Quote {
   open: number | null; dayHigh: number | null; dayLow: number | null; high52: number | null; low52: number | null
   volume: number | null; marketOpen: boolean; time: number
 }
+/** Daily USD/INR reference rates (server/fxReference.ts). */
+export interface FxSeries { symbol: 'INR=X'; unit: string; source: string; provider: string; asOf: string; fetchedAt: number; stale: boolean; points: { day: string; close: number }[] }
 export interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number }
 export interface User { id: number; email: string; name: string; created_at: string }
 export interface Fund { currency: string; cash: number; startCash: number; invested: number; current: number; netWorth: number; totalPnl: number; realizedPnl: number; dayChange: number }
@@ -78,6 +80,7 @@ export const api = {
   quotes: (symbols: string[]) => req<{ quotes: Quote[] }>(`/quote?symbols=${encodeURIComponent(symbols.join(','))}`),
   indices: () => req<{ indices: IndexItem[] }>('/indices'),
   chart: (symbol: string, range: string) => req<{ bars: Bar[]; source?: MarketSource }>(`/chart?symbol=${encodeURIComponent(symbol)}&range=${range}`),
+  fxUsdInr: () => req<FxSeries>('/fx/usdinr'),
   search: (q: string) => req<{ results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}`),
   nseOverview: () => req<NseOverview>('/nse/overview'),
   nseSecurity: (symbol: string) => req<NseSecurity>(`/nse/security?symbol=${encodeURIComponent(symbol)}`),

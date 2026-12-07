@@ -1,0 +1,73 @@
+// "Show forecast" on the main chart (first USD/INR only). Reuses the Desk's in-browser model
+// (src/lib/forecast.ts): the range comes from the model's own past misses on this series.
+import { daysNeeded, forecast, nextWeekdays, type Forecast, type Predict } from './forecast'
+import type { FxSeries } from './api'
+
+export const MODEL_VERSION = 'granite-ttm-r2-512-96'
+export const HORIZONS = { '1w': 5, '1m': 21 } as const
+export type Horizon = keyof typeof HORIZONS
+/** Symbols that have a matching daily reference series. Start with USD/INR only. */
+export const FORECAST_SYMBOLS = new Set(['INR=X'])
+
+export type FailKind = 'history' | 'model' | 'connection'
+export class ForecastFail extends Error {
+  readonly kind: FailKind
+  constructor(kind: FailKind, message: string) { super(message); this.kind = kind }
+}
+
+export interface ChartForecast {
+  key: string; horizon: Horizon; steps: number
+  from: { day: string; close: number }
+  days: string[]; middle: number[]; low: number[] | null; high: number[] | null
+  record: Forecast['record']
+}
+
+export const cacheKey = (symbol: string, provider: string, steps: number, lastDay: string) =>
+  `${symbol}|${provider}|${steps}|${MODEL_VERSION}|${lastDay}`
+
+const results = new Map<string, Promise<ChartForecast>>()
+
+/** Runs (or reuses) the forecast for one series and horizon. Results are cached by symbol, source, horizon, model and last observation. */
+export function chartForecast(series: FxSeries, horizon: Horizon, predict: () => Promise<Predict>): Promise<ChartForecast> {
+  const steps = HORIZONS[horizon]
+  const last = series.points[series.points.length - 1]
+  if (!last) return Promise.reject(new ForecastFail('history', 'There is no USD/INR history to start from.'))
+  const key = cacheKey(series.symbol, series.provider, steps, last.day)
+  let job = results.get(key)
+  if (!job) {
+    job = (async () => {
+      const closes = series.points.map((point) => point.close)
+      if (closes.length < daysNeeded(steps)) {
+        throw new ForecastFail('history', `This forecast needs ${daysNeeded(steps)} daily rates; the source has ${closes.length}.`)
+      }
+      let run: Predict
+      try { run = await predict() } catch {
+        throw new ForecastFail('connection', 'The forecast model could not be downloaded. Check your connection and try again.')
+      }
+      let made: Forecast
+      try { made = await forecast(closes, steps, run) } catch (e) {
+        throw new ForecastFail('model', e instanceof Error ? e.message : 'The forecast model failed.')
+      }
+      const sane = (values: number[]) => values.length === steps && values.every((v) => Number.isFinite(v) && v > 0)
+      if (!sane(made.middle)) throw new ForecastFail('model', 'The forecast model gave an unusable answer.')
+      const range = sane(made.low) && sane(made.high)
+      return {
+        key, horizon, steps, from: last, days: nextWeekdays(last.day, steps), middle: made.middle,
+        low: range ? made.low : null, high: range ? made.high : null, record: made.record,
+      }
+    })()
+    results.set(key, job)
+    job.catch(() => results.delete(key)) // a failure can be retried
+  }
+  return job
+}
+
+/** For tests only. */
+export function clearForecastCache() { results.clear() }
+
+const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const perUsd = (value: number) => `₹${inr.format(value)}`
+
+/** "8 Dec 2026", read as UTC so the date never shifts with the viewer's time zone. */
+export const dayLabel = (day: string) =>
+  new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))

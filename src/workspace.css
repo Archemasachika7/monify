@@ -561,3 +561,23 @@
 .app-shell .card { border-radius: 4px; }
 .app-shell thead th { font-family: "IBM Plex Mono", var(--font-mono); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
 @media (min-width: 640px) { .app-shell .page-title { font-size: 2.125rem; } }
+
+/* ── "Show forecast" on the main chart (src/components/app/ForecastChart.tsx) ──
+   Observed history is a solid ink line; the forecast is a dashed lime median over a muted band,
+   to the right of a "Last observation" marker. No green or red: a forecast is not a signal. */
+.forecast-layer { overflow: visible; }
+.forecast-band { fill: color-mix(in srgb, var(--muted) 22%, transparent); stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-width: 1; stroke-dasharray: 2 3; }
+.forecast-median { fill: none; stroke: var(--signal, #dfe650); stroke-width: 2.25; stroke-dasharray: 6 4; stroke-linejoin: round; }
+:root:not([data-theme="dark"]) .forecast-median { stroke: var(--signal-edge, #5c6420); }
+.forecast-marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 1 3; }
+.forecast-marker-label { fill: var(--muted); font: 500 10px "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase; }
+/* Reveal the future once, left to right, in about 300 ms. Reduced motion skips the class. */
+.forecast-future.forecast-reveal { clip-path: inset(0 0 0 var(--from, 0%)); animation: forecast-reveal 300ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes forecast-reveal {
+  from { clip-path: inset(0 100% 0 var(--from, 0%)); }
+  to { clip-path: inset(0 0 0 var(--from, 0%)); }
+}
+.forecast-tip { display: grid; gap: .1rem; min-width: 11rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: 500 11px "IBM Plex Mono", ui-monospace, monospace; box-shadow: 0 6px 18px rgb(0 0 0 / .18); }
+.forecast-tip span { color: var(--muted); }
+.forecast-summary { min-height: 9.5rem; }
+@media (prefers-reduced-motion: reduce) { .forecast-future.forecast-reveal { animation: none; clip-path: none; } }

@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { parseRates, resetFxCache, usdInrReference } from '../server/fxReference'
+import { ForecastFail, cacheKey, chartForecast, clearForecastCache } from '../src/lib/chartForecast'
+import { daysNeeded, HORIZON, type Predict } from '../src/lib/forecast'
+import type { FxSeries } from '../src/lib/api'
+
+test('reference rates: weekdays only, valid, no duplicates, oldest first', () => {
+  const points = parseRates([
+    { date: '2026-12-04', base: 'USD', quote: 'INR', rate: 92.83 }, // Friday
+    { date: '2026-12-05', base: 'USD', quote: 'INR', rate: 92.83 }, // Saturday: dropped
+    { date: '2026-12-07', base: 'USD', quote: 'INR', rate: 92.76 },
+    { date: '2026-12-07', base: 'USD', quote: 'INR', rate: 99 }, // duplicate: first kept
+    { date: '2026-12-03', base: 'USD', quote: 'INR', rate: 92.97 },
+    { date: '2026-12-02', base: 'USD', quote: 'INR', rate: -1 }, // invalid
+    { date: '2026-12-01', base: 'USD', quote: 'EUR', rate: 0.9 }, // other pair
+    { date: 'nope', base: 'USD', quote: 'INR', rate: 92 },
+  ])
+  assert.deepEqual(points, [
+    { day: '2026-12-03', close: 92.97 }, { day: '2026-12-04', close: 92.83 }, { day: '2026-12-07', close: 92.76 },
+  ])
+  assert.throws(() => parseRates({ error: 'x' }))
+})
+
+test('reference rates: asks for the ECB series and serves the last good copy, marked stale, when a refresh fails', async () => {
+  resetFxCache()
+  const rows = Array.from({ length: 60 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 8, 1) + i * 864e5).toISOString().slice(0, 10)
+    return { date: d, base: 'USD', quote: 'INR', rate: 90 + i / 100 }
+  })
+  let asked = ''
+  const ok = (async (url: string) => { asked = url; return new Response(JSON.stringify(rows)) }) as unknown as typeof fetch
+  const first = await usdInrReference(ok)
+  assert.match(asked, /providers=ecb/)
+  assert.match(asked, /base=usd&quotes=inr/)
+  assert.equal(first.stale, false)
+  assert.ok(first.points.every((p) => ![0, 6].includes(new Date(`${p.day}T00:00:00Z`).getUTCDay())))
+  // Force a refresh by ageing the cache, then fail it.
+  first.fetchedAt = 0
+  const down = (async () => new Response('down', { status: 503 })) as unknown as typeof fetch
+  const again = await usdInrReference(down)
+  assert.equal(again.stale, true)
+  assert.equal(again.asOf, first.asOf)
+  resetFxCache()
+  await assert.rejects(usdInrReference(down))
+})
+
+function series(n: number): FxSeries {
+  const points = Array.from({ length: n }, (_, i) => ({ day: new Date(Date.UTC(2023, 0, 2) + i * 864e5).toISOString().slice(0, 10), close: 80 + Math.sin(i / 9) + i / 200 }))
+  return { symbol: 'INR=X', unit: 'INR per USD', source: 'test', provider: 'ecb', asOf: points[n - 1].day, fetchedAt: 0, stale: false, points }
+}
+// A fake model: "the last value, rising 0.1% a day".
+const drift: Predict = async (window) => Array.from({ length: HORIZON }, (_, h) => window[window.length - 1] * (1 + 0.001 * (h + 1)))
+
+test('chart forecast: 5 and 21 steps start from the last observation and are cached by key', async () => {
+  clearForecastCache()
+  const s = series(daysNeeded(21))
+  let loads = 0
+  const predict = async () => { loads++; return drift }
+  for (const [h, steps] of [['1w', 5], ['1m', 21]] as const) {
+    const r = await chartForecast(s, h, predict)
+    assert.equal(r.steps, steps)
+    assert.equal(r.days.length, steps)
+    assert.equal(r.middle.length, steps)
+    assert.deepEqual(r.from, s.points[s.points.length - 1])
+    assert.ok(r.days[0] > r.from.day)
+    assert.ok(r.days.every((d) => ![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay())))
+    assert.equal(r.key, cacheKey('INR=X', 'ecb', steps, r.from.day))
+    assert.ok(r.low && r.high && r.low.every((v, i) => v <= r.middle[i] && r.middle[i] <= r.high![i]))
+  }
+  await chartForecast(s, '1w', predict)
+  assert.equal(loads, 2) // the second 1-week request came from the cache
+})
+
+test('chart forecast: too little history and a broken model give the right kind of failure', async () => {
+  clearForecastCache()
+  await assert.rejects(chartForecast(series(daysNeeded(5) - 1), '1w', async () => drift), (e) => e instanceof ForecastFail && e.kind === 'history')
+  await assert.rejects(chartForecast(series(daysNeeded(5)), '1w', async () => { throw new Error('offline') }), (e) => e instanceof ForecastFail && e.kind === 'connection')
+  const broken: Predict = async () => Array(HORIZON).fill(Number.NaN)
+  await assert.rejects(chartForecast(series(daysNeeded(5)), '1w', async () => broken), (e) => e instanceof ForecastFail && e.kind === 'model')
+})

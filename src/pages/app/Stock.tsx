@@ -1,8 +1,11 @@
 import { motion } from 'motion/react'
-import { ArrowLeft, Bookmark, BookmarkCheck, CandlestickChart, LineChart } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, CandlestickChart, LineChart, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, type MarketSource } from '../../lib/api'
+import { api, type FxSeries, type MarketSource } from '../../lib/api'
+import { FORECAST_SYMBOLS, ForecastFail, HORIZONS, chartForecast, dayLabel, perUsd, type ChartForecast, type Horizon } from '../../lib/chartForecast'
+import { browserPredict, recordText } from '../../lib/forecast'
+import { ForecastChart } from '../../components/app/ForecastChart'
 import { compactNum, exch, fmt, fmtSigned, pct, ticker, tone } from '../../lib/money'
 import { DUR, EASE, rise, stagger } from '../../lib/motion'
 import { usePoll } from '../../lib/usePoll'
@@ -26,6 +29,11 @@ export function Stock() {
   const [range, setRange] = useState<(typeof RANGES)[number]>('1D')
   const [mode, setMode] = useState<'line' | 'candle'>('line')
   const [pad, setPad] = useState<'BUY' | 'SELL' | null>(null)
+  const canForecast = FORECAST_SYMBOLS.has(symbol)
+  const [showForecast, setShowForecast] = useState(false)
+  const [horizon, setHorizon] = useState<Horizon>('1w') // kept for this visit, even when the forecast is hidden
+  useEffect(() => setShowForecast(false), [symbol])
+  const fc = useFxForecast(canForecast && showForecast, horizon)
 
   const q = usePoll(() => api.quotes([symbol]), 8_000, [symbol])
   const ch = usePoll(() => api.chart(symbol, range), range === '1D' ? 30_000 : 300_000, [symbol, range])
@@ -96,14 +104,27 @@ export function Stock() {
           </header>
 
           <div className="px-1">
-            {bars.length ? <LiveChart bars={bars} mode={mode} intraday={range === '1D' || range === '1W'} lines={lines} />
+            {showForecast && canForecast && fc.series ? <ForecastChart series={fc.series} result={fc.result ?? null} />
+              : showForecast && canForecast && !fc.fail ? <div className="grid h-[340px] place-items-center text-sm text-muted" role="status">Loading USD/INR daily reference rates…</div>
+              // If the reference rates fail, keep the normal history on screen; the summary below says why.
+              : bars.length ? <LiveChart bars={bars} mode={mode} intraday={range === '1D' || range === '1W'} lines={lines} />
               : <div className="grid h-[340px] place-items-center text-sm text-muted">{ch.error || ch.data ? 'No chart data.' : 'Loading chart...'}</div>}
           </div>
-          {bars.length > 0 && ch.data?.source && (
+          {!(showForecast && canForecast) && bars.length > 0 && ch.data?.source && (
             <p className="px-4 pb-2 text-xs text-muted">Chart data · {SOURCE_NAMES[ch.data.source]}</p>
           )}
 
           <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
+            {showForecast && canForecast ? (
+              <div className="flex flex-wrap gap-0.5" role="group" aria-label="Forecast horizon">
+                {(Object.keys(HORIZONS) as Horizon[]).map((h) => (
+                  <button key={h} aria-pressed={horizon === h} onClick={() => setHorizon(h)}
+                    className={`min-h-11 rounded-md px-3 text-xs font-semibold ${horizon === h ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>
+                    {h === '1w' ? '1 week' : '1 month'}
+                  </button>
+                ))}
+              </div>
+            ) : <>
             <div className="flex flex-wrap gap-0.5" role="group" aria-label="Chart range">
               {RANGES.map((r) => (
                 <button key={r} aria-pressed={range === r} onClick={() => setRange(r)} className="relative min-h-11 min-w-10 rounded-md px-2 text-xs font-semibold text-muted hover:text-ink">
@@ -113,16 +134,26 @@ export function Stock() {
               ))}
             </div>
             {rangeChg !== null && <span className={`num text-xs font-medium ${tone(rangeChg)}`}>{pct(rangeChg)} in {range}</span>}
-            <div className="ml-auto flex rounded-md border border-line p-0.5">
+            </>}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+            {canForecast && (
+              <button aria-pressed={showForecast} onClick={() => setShowForecast((on) => !on)}
+                className={`flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold ${showForecast ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
+                <Sparkles size={14} aria-hidden />{showForecast ? 'Hide forecast' : 'Show forecast'}
+              </button>
+            )}
+            {!(showForecast && canForecast) && <div className="flex rounded-md border border-line p-0.5">
               {([['line', LineChart], ['candle', CandlestickChart]] as const).map(([m, Icon]) => (
                 <button key={m} onClick={() => setMode(m)} aria-label={`${m} chart`} aria-pressed={mode === m}
                   className={`grid size-10 place-items-center rounded ${mode === m ? 'bg-sunk text-ink' : 'text-muted hover:text-ink'}`}><Icon size={15} /></button>
               ))}
+            </div>}
             </div>
           </div>
+          {showForecast && canForecast && <ForecastSummary fc={fc} horizon={horizon} />}
         </motion.section>
 
-        {quote && <motion.div variants={rise}><ForecastButton symbol={symbol} currency={quote.currency} /></motion.div>}
+        {quote && !canForecast && <motion.div variants={rise}><ForecastButton symbol={symbol} currency={quote.currency} /></motion.div>}
 
         {quote && (
           <motion.section variants={rise} className="space-y-5 card p-4">
@@ -193,4 +224,93 @@ export function Stock() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return <div><dt className="text-xs text-muted">{label}</dt><dd className="num mt-0.5 font-semibold">{value}</dd></div>
+}
+
+// ── "Show forecast" on the chart (USD/INR first) ──
+
+interface FxForecast { series?: FxSeries; result?: ChartForecast; busy: boolean; fail?: { kind: ForecastFail['kind'] | 'source'; message: string }; stale: boolean; retry: () => void }
+
+let seriesJob: Promise<FxSeries> | null = null
+const loadSeries = () => {
+  seriesJob ??= api.fxUsdInr()
+  seriesJob.catch(() => { seriesJob = null })
+  return seriesJob
+}
+
+/** Loads the reference series and runs the model only after the user turns the forecast on. Late answers for an older horizon are dropped. */
+function useFxForecast(on: boolean, horizon: Horizon): FxForecast {
+  const [series, setSeries] = useState<FxSeries>()
+  const [state, setState] = useState<{ horizon: Horizon; result?: ChartForecast; fail?: FxForecast['fail'] } | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (!on) return
+    let alive = true
+    setState({ horizon })
+    void (async () => {
+      let data: FxSeries
+      try { data = await loadSeries() } catch {
+        if (alive) setState({ horizon, fail: { kind: 'source', message: 'The USD/INR reference rates could not be loaded. The source may be down or your connection dropped.' } })
+        return
+      }
+      if (!alive) return
+      setSeries(data)
+      try {
+        const result = await chartForecast(data, horizon, browserPredict)
+        if (alive) setState({ horizon, result })
+      } catch (e) {
+        const fail = e instanceof ForecastFail ? { kind: e.kind, message: e.message } : { kind: 'model' as const, message: 'The forecast could not be made.' }
+        if (alive) setState({ horizon, fail })
+      }
+    })()
+    return () => { alive = false }
+  }, [on, horizon, attempt])
+  const current = state?.horizon === horizon ? state : null
+  const behind = series ? (Date.now() - Date.parse(`${series.asOf}T00:00:00Z`)) / 864e5 > 5 : false
+  return {
+    series, result: current?.result, fail: current?.fail, busy: on && !!current && !current.result && !current.fail,
+    stale: !!series && (series.stale || behind), retry: () => setAttempt((n) => n + 1),
+  }
+}
+
+const FAIL_TITLE: Record<NonNullable<FxForecast['fail']>['kind'], string> = {
+  history: 'Not enough history', model: 'Model error', connection: 'Connection problem', source: 'Source unavailable',
+}
+
+function ForecastSummary({ fc, horizon }: { fc: FxForecast; horizon: Horizon }) {
+  const r = fc.result
+  const end = r ? r.steps - 1 : 0
+  return (
+    <section aria-label="Forecast summary" aria-live="polite" className="forecast-summary border-t border-line px-4 py-3 text-sm">
+      {fc.stale && fc.series && <p className="mb-2 text-xs text-warn">The latest reference rate is from {dayLabel(fc.series.asOf)}. The source has not updated since, so the forecast starts from that day.</p>}
+      {fc.fail ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p><b>{FAIL_TITLE[fc.fail.kind]}.</b> <span className="text-muted">{fc.fail.message}</span></p>
+          {fc.fail.kind !== 'history' && <button onClick={fc.retry} className="min-h-11 rounded-md border border-line px-3 text-xs font-semibold hover:bg-sunk">Try again</button>}
+        </div>
+      ) : !r ? (
+        <p className="text-muted" role="status">Running the forecast model in your browser for {horizon === '1w' ? '1 week (5 rates)' : '1 month (21 rates)'}…</p>
+      ) : (
+        <>
+          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            <div><dt className="text-xs text-muted">Projected median · {dayLabel(r.days[end])} (approx.)</dt><dd className="num font-semibold">{perUsd(r.middle[end])} per USD</dd></div>
+            <div><dt className="text-xs text-muted">Simulated range · 10th–90th percentile of the model's past misses</dt>
+              <dd className="num font-semibold">{r.low && r.high ? <>{perUsd(r.low[end])}–{perUsd(r.high[end])} per USD</> : 'Range unavailable'}</dd></div>
+            <div><dt className="text-xs text-muted">Starts from</dt><dd className="num">{perUsd(r.from.close)} on {dayLabel(r.from.day)} (last observation)</dd></div>
+            <div><dt className="text-xs text-muted">Input</dt><dd>USD/INR daily reference rates · {fc.series?.source} · as of {fc.series && dayLabel(fc.series.asOf)}</dd></div>
+          </dl>
+          <p className="mt-2 text-xs text-muted">Past model performance: {recordText(r.record, r.steps, 'USD/INR')}</p>
+          <p className="mt-1 text-xs text-muted">Educational simulation with IBM Granite TinyTimeMixer, run in your browser. A reference rate, not the live quote above. Future dates skip weekends but not holidays. Not advice. A rise means one US dollar costs more rupees.</p>
+          <details className="mt-2 text-xs">
+            <summary className="cursor-pointer font-semibold text-muted hover:text-ink">Each day</summary>
+            <table className="mt-2 w-full max-w-md text-left">
+              <thead><tr className="text-muted"><th className="py-1 font-medium">Date (approx.)</th><th className="font-medium">Median</th><th className="font-medium">Range</th></tr></thead>
+              <tbody className="num">{r.days.map((day, i) => (
+                <tr key={day}><td className="py-0.5">{dayLabel(day)}</td><td>{perUsd(r.middle[i])}</td><td>{r.low && r.high ? `${perUsd(r.low[i])}–${perUsd(r.high[i])}` : '—'}</td></tr>
+              ))}</tbody>
+            </table>
+          </details>
+        </>
+      )}
+    </section>
+  )
 }

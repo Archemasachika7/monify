@@ -19,6 +19,7 @@ import { OrderConflict, TradeError, cancelOrder, matchOpen, placeOrder, portfoli
 import { authorizesCron, clientAddress, loginLimiter } from './requestGuards'
 import { ForecastError, forecastConfig, hostedForecast } from './forecastApi'
 import { NewsError, news, newsProvider } from './news'
+import { usdInrReference } from './fxReference'
 import { AssistantError, MAX_QUESTION, ask, assistantConfig } from './assistant'
 
 type Env = { Variables: { user: User } }
@@ -175,6 +176,14 @@ authed.delete('/tokens/:id', async (c) =>
   (await revokeToken(c.get('user').id, Number(c.req.param('id'))) ? c.json({ ok: true }) : bad(c, 'Token not found.', 404)))
 
 // Headlines for one stock. Off unless the owner sets MONIFY_NEWS_KEY; see server/news.ts for the terms.
+// USD/INR daily reference rates for the chart forecast. Fetched only when someone turns the forecast on.
+authed.get('/fx/usdinr', async (c) => {
+  try {
+    return c.json(await usdInrReference())
+  } catch (e) {
+    return c.json({ error: 'The USD/INR reference rates could not be loaded. Try again in a minute.', detail: (e as Error).message }, 502)
+  }
+})
 authed.get('/news', async (c) => {
   const symbol = normSymbol(c.req.query('symbol') ?? '')
   if (!symbol) return bad(c, 'Choose a stock first.')
