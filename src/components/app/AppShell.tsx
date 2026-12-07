@@ -154,7 +154,7 @@ function TopBar() {
           <Brand compact />
         </Link>
         <div className="min-w-0 max-w-xl flex-1"><SymbolSearch inputId="market-search" /></div>
-        <p className="ml-auto hidden text-sm text-muted md:block">Practice account, virtual money</p>
+        <p className="ml-auto hidden text-sm text-muted md:block">Practice account</p>
         <div className="relative ml-auto md:ml-0" ref={ref}>
           <button onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label="Account menu"
             className="grid size-11 place-items-center rounded-full border border-note-line bg-note text-sm font-semibold text-note-ink transition-colors hover:border-note-ink">
@@ -167,7 +167,7 @@ function TopBar() {
                 <div className="border-b border-line px-4 py-3">
                   <p className="text-sm font-semibold">{user?.name}</p>
                   <p className="truncate text-xs text-muted">{user?.email}</p>
-                  <p className="mt-2 text-xs text-muted">Practice account · Virtual money</p>
+                  <p className="mt-2 text-xs text-muted">Practice account</p>
                 </div>
                 <MenuBtn icon={theme === 'dark' ? Sun : Moon} onClick={flip}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</MenuBtn>
                 <MenuBtn icon={Plug} onClick={() => { setMenu(false); navigate('/app/connect') }}>Connect AI</MenuBtn>

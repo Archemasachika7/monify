@@ -66,7 +66,7 @@ export function Home() {
 
       {welcome && (
         <motion.div variants={rise} className="card flex items-center justify-between gap-3 px-4 py-3 text-sm sm:px-5">
-          <p><span className="font-semibold">Your practice account is ready.</span> You have ₹10,00,000 and $10,000 of virtual money. Search a stock to place your first order.</p>
+          <p><span className="font-semibold">Your account is ready.</span> You have ₹10,00,000 and $10,000 to practise with. Search for a stock to place your first order.</p>
           <button onClick={() => setParams({})} aria-label="Dismiss welcome message" className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunk"><X size={16} aria-hidden /></button>
         </motion.div>
       )}
@@ -116,7 +116,6 @@ export function Home() {
       <motion.section variants={rise} aria-labelledby="tools-h">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
           <h2 id="tools-h" className="section-title">Build and practise</h2>
-          <span className="text-xs text-muted">Everything runs on virtual money</span>
         </div>
         <div className="card grid gap-px overflow-hidden bg-line sm:grid-cols-2">
           <Tool i={0} to="/app/scripts" icon={Code2} title="Strategy scripts" body="Write a JavaScript rule, backtest a year, then run it live." />
@@ -202,7 +201,7 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
                   {deposit && (
                     <motion.p role="status" className="mt-3 inline-flex w-fit items-center gap-2 rounded-sm border border-note-line px-2 py-1 text-xs font-semibold text-note-ink"
                       initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: { duration: DUR.standard, ease: EASE } }} exit={{ opacity: 0, transition: { duration: DUR.quick } }}>
-                      <span aria-hidden className="text-note-up">▲</span> <span className="num">{fmt(f.startCash, cur)}</span> practice money added to your wallet
+                      <span aria-hidden className="text-note-up">▲</span> <span className="num">{fmt(f.startCash, cur)}</span> starting cash added
                     </motion.p>
                   )}
                 </AnimatePresence>
@@ -581,7 +580,7 @@ function HoldingsPanel({ holdings, fund, cur }: { holdings?: Holding[]; fund?: F
         <div className="mx-5 mb-5 rounded-lg bg-sunk px-5 py-9 text-center">
           <Rosette className="mx-auto size-20 text-note-line" />
           <p className="mt-4 text-sm font-semibold">No positions yet</p>
-          <p className="mx-auto mt-1 max-w-64 text-xs text-muted">Buy any stock with virtual money. It shows up here once the order fills.</p>
+          <p className="mx-auto mt-1 max-w-64 text-xs text-muted">Stocks you buy show up here once the order fills.</p>
           <button onClick={focusSearch} className="mt-5 inline-flex min-h-10 items-center gap-2 main-action rounded-lg px-4 text-sm font-semibold">
             <Search size={15} aria-hidden /> Find a stock
           </button>

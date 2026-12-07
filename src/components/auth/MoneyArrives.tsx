@@ -164,7 +164,8 @@ function StillWallet() {
   )
 }
 
-const LINES = ['It never grows on trees…', '…but practice money? Catch!', 'Straight into your wallet.']
+// One plain caption under the animation. It says what is happening, nothing more.
+const CAPTION = { signup: 'Adding your starting cash', login: 'Opening your account' }
 
 /**
  * Shown after someone signs up or logs in. It opens their account by itself, and they can skip it at any time.
@@ -175,7 +176,6 @@ export function MoneyArrives({ signup, cash, onDone }: { signup: boolean; cash: 
   const dialog = useRef<HTMLDialogElement>(null)
   const still = useReducedMotion() ?? false
   const speed = signup ? 1 : LOGIN_SPEED
-  const [line, setLine] = useState(0)
   const [landed, setLanded] = useState(still)
   const done = useRef(onDone)
   useEffect(() => { done.current = onDone }, [onDone])
@@ -187,8 +187,6 @@ export function MoneyArrives({ signup, cash, onDone }: { signup: boolean; cash: 
     const later = (seconds: number, run: () => void) => window.setTimeout(run, seconds * 1000)
     // Without the movie, people only need time to read the amount.
     const timers = still ? [later(4, () => done.current())] : [
-      later(AT.hand * speed, () => setLine(1)),
-      later(AT.wallet * speed, () => setLine(2)),
       // Start counting when the wallet closes, or the count would finish before anyone saw it.
       later(AT.total * speed, () => setLanded(true)),
       later(AT.end * speed, () => done.current()),
@@ -209,21 +207,21 @@ export function MoneyArrives({ signup, cash, onDone }: { signup: boolean; cash: 
           {landed ? (
             <motion.div key="wallet" role="status" className="money-arrives-wallet" initial={still ? false : { opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.4, ease: OUT }}>
-              <h2>{signup ? 'Practice money added' : 'Welcome back, boss.'}</h2>
+              <h2>{signup ? 'Your account is ready' : 'Welcome back'}</h2>
               {cash === null
-                ? <p>Your practice wallet is open.</p>
+                ? <p>Your practice account is open.</p>
                 : <>
                   <p className="money-arrives-amount">
                     {/* Screen readers get the final amount, not every number in the count. */}
                     <span className="sr-only">₹{cash.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
                     <span aria-hidden>₹<CountUp key={cash} value={cash} digits={0} /></span>
                   </p>
-                  <p>{signup ? 'in your practice wallet, plus $10,000 for US stocks. None of it is real money.' : 'cash in your practice wallet. None of it is real money.'}</p>
+                  <p>{signup ? 'in practice cash, plus $10,000 for US stocks.' : 'practice cash available.'}</p>
                 </>}
             </motion.div>
           ) : (
-            <motion.p key={line} aria-hidden className="money-arrives-line" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}
-              transition={{ duration: 0.22, ease: OUT }}>{LINES[line]}</motion.p>
+            <motion.p key="caption" aria-hidden className="money-arrives-line" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.22, ease: OUT }}>{signup ? CAPTION.signup : CAPTION.login}</motion.p>
           )}
         </AnimatePresence>
       </div>

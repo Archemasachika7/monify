@@ -23,7 +23,7 @@ Nothing in KellyOS places real trades or moves real money. The name comes from t
 
 | Part | What it does | Where |
 |---|---|---|
-| Landing page | "Printed money" 3D scroll trip in hand-written WebGL2, the "What is money?" film moved by scrolling, a practice index card, download cards | `src/pages/Landing.tsx`, `src/components/landing/` |
+| Landing page | "Printed money" 3D scroll trip in hand-written WebGL2, the "What is money?" film moved by scrolling, an example practice account card (made-up figures), download cards | `src/pages/Landing.tsx`, `src/components/landing/` |
 | Web app | Home dashboard, holdings, orders, watchlist, strategy scripts, backtests, IPO estimator, Quant Gym, vault | `src/pages/app/` |
 | Theme | "Terminal": dark grid background, IBM Plex Mono numbers, lime (`#dfe650`) for focus and the main action, green and red only for gains and losses | `src/workspace.css`, `src/desk.css` |
 | Market ticker | Moving strip with Nifty 50, Sensex, Bank Nifty, S&P 500, Nasdaq and USD/INR on every app page | `src/components/IndexTicker.tsx`, `server/market.ts` |
