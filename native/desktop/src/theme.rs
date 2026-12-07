@@ -5,7 +5,6 @@ use eframe::egui::{
     Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke,
     TextStyle, Theme, Visuals, vec2,
 };
-use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -86,6 +85,21 @@ pub fn cell() -> Color32 {
 }
 
 const BOLD: &str = "bold";
+const DISPLAY: &str = "display";
+
+/// Languages whose letters loaded, so the opening trip only shows text it can draw.
+static SCRIPTS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+
+pub fn has_script(language: &str) -> bool {
+    SCRIPTS
+        .lock()
+        .is_ok_and(|loaded| loaded.contains(&language))
+}
+
+/// The serif used for the opening trip's headings. Without one, it is the bold font.
+pub fn display(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(DISPLAY.into()))
+}
 
 pub fn bold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(BOLD.into()))
@@ -98,23 +112,52 @@ pub fn apply(ctx: &Context) {
         .get(&FontFamily::Proportional)
         .cloned()
         .unwrap_or_default();
-    fonts.families.insert(FontFamily::Name(BOLD.into()), backup);
-    // If a Windows font is missing, the app's built-in font is used.
-    if let Some(windows) = std::env::var_os("WINDIR") {
-        let folder = Path::new(&windows).join("Fonts");
-        for (file, family) in [
-            ("segoeui.ttf", FontFamily::Proportional),
-            ("seguisb.ttf", FontFamily::Name(BOLD.into())),
-        ] {
-            if let Ok(bytes) = std::fs::read(folder.join(file)) {
-                fonts
-                    .font_data
-                    .insert(file.into(), Arc::new(FontData::from_owned(bytes)));
-                fonts
-                    .families
-                    .entry(family)
-                    .or_default()
-                    .insert(0, file.into());
+    fonts
+        .families
+        .insert(FontFamily::Name(BOLD.into()), backup.clone());
+    fonts
+        .families
+        .insert(FontFamily::Name(DISPLAY.into()), backup);
+    // Segoe UI on Windows, Roboto on Android. If a font is missing, the app's built-in font is used.
+    use crate::platform::FontUse;
+    for (path, used) in crate::platform::font_files() {
+        let name = path.to_string_lossy().into_owned();
+        if !fonts.font_data.contains_key(&name) {
+            let Ok(bytes) = std::fs::read(&path) else {
+                continue;
+            };
+            fonts
+                .font_data
+                .insert(name.clone(), Arc::new(FontData::from_owned(bytes)));
+        }
+        match used {
+            FontUse::Regular => fonts
+                .families
+                .entry(FontFamily::Proportional)
+                .or_default()
+                .insert(0, name),
+            FontUse::Bold => fonts
+                .families
+                .entry(FontFamily::Name(BOLD.into()))
+                .or_default()
+                .insert(0, name),
+            FontUse::Fallback => {
+                for family in [FontFamily::Proportional, FontFamily::Name(BOLD.into())] {
+                    fonts.families.entry(family).or_default().push(name.clone());
+                }
+            }
+            FontUse::Display => fonts
+                .families
+                .entry(FontFamily::Name(DISPLAY.into()))
+                .or_default()
+                .insert(0, name),
+            FontUse::Script(languages) => {
+                for family in [FontFamily::Proportional, FontFamily::Name(BOLD.into())] {
+                    fonts.families.entry(family).or_default().push(name.clone());
+                }
+                if let Ok(mut loaded) = SCRIPTS.lock() {
+                    loaded.extend_from_slice(languages);
+                }
             }
         }
     }

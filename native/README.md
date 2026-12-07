@@ -1,7 +1,8 @@
 # Monify native apps
 
 - `engine`: Monify's calculations, Desk commands and trading-day rules in Rust. It uses no outside libraries, so every native app can share it.
-- `desktop`: the Windows app. Its screens are drawn in Rust with `egui` and the graphics card, with no web view.
+- `desktop`: the app itself, as a library plus the Windows program. Its screens are drawn in Rust with `egui` and the graphics card, with no web view.
+- `android`: starts the same app on Android in a NativeActivity. No Java code and no web view.
 
 The Windows app is **for the owner's own testing only**. It is not signed. Do not share or publish it until the legal questions in [FEATURE_PLAN.md](../FEATURE_PLAN.md) are answered.
 
@@ -17,6 +18,35 @@ The Desk works without logging in. Log in on the Account page to see your portfo
 - **Desk:** GP, VOL, DIST, MC, PAIR, CORR and OV, in 1, 2 or 4 panes. The layout is saved in `%APPDATA%\Monify\native-desk.json`.
 - **Account:** create an account, sign in, edit the watchlist, review balances and holdings, and confirm demo orders.
 - **Tools:** the research terminal, scripts, Python lab, AI connections and personal vault open in dedicated Microsoft Edge windows using the local server. Sign in there once. MON, MAP and DES require the optional NSE feed.
+
+## Films and the tour ("Paper, Ink, Promise")
+
+The story, script and rules are in [MOTION_STORY.md](MOTION_STORY.md). Everything is drawn in real 3D perspective by `desktop/src/film3d.rs` (no 3D library), the same on Windows and Android. Every film can be skipped with any click, tap or key.
+
+| Piece | When | File |
+|---|---|---|
+| Opening trip, "What is money?" (7 stops: scroll, swipe or arrow keys) | First open; Help → Play the intro replays it. The web landing's 3D market, ported with the same WebGL shaders to OpenGL 3.3 / GLES 3 | `journey.rs` |
+| Launch film, "What is money?" (6.8 s) | Only if the GPU cannot draw the trip | `launch.rs` |
+| Blank note on the login card | Login page: tilts to the pointer, turns over for Create account, inks your name, stitches the password thread, creases on a wrong password | `account.rs` |
+| Wallet film (6.5 s) | After logging in or signing up | `welcome.rs` |
+| Three promises | After a first sign-up | `promises.rs` |
+| Watermark tour (5 steps, each done for real) | After the promises, or Help → Take the tour | `tour.rs` |
+
+Test one directly with the `test-hooks` feature and `MONIFY_TEST_FILM=journey` (add `MONIFY_TEST_TIME=2.5` to start between stops 3 and 4), `launch`, `login`, `signup`, `promises` or `tour` (with `MONIFY_TEST_OFFSCREEN=1` on Windows).
+
+## Android
+
+The Android app is the same Rust code. On a phone it shows one pane at a time (P1 to P4 switch panes), hides the market list behind **Markets**, and asks Android for the on-screen keyboard when a text field is in use. Workspace tools (screener, scripts, vault) are Windows-only. The login session is kept in a file in the app's private storage; the password is never saved.
+
+It connects only to `127.0.0.1:8793`. Start Monify on your PC, connect the phone over USB, and run `adb reverse tcp:8793 tcp:8793`.
+
+Build it in Git Bash from `native/`:
+
+```bash
+android/build-apk.sh quick     # or: release
+```
+
+This needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`, the Android NDK (r30, in `Sdk/ndk/30.0.16248370`), and SDK build-tools 36 and platform 36. It uses Android's own tools (aapt2, zipalign, apksigner) and no Gradle, and writes `target/apk/<profile>/Monify-native.apk` with ARM64 and x86-64 libraries. It is signed with the standard Android debug key, so it is for the owner's own testing only.
 
 ## Safety
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monify's native Rust app for Android. It has no Java code: Android's NativeActivity loads
+     libmonify_android.so, which draws every screen with egui and OpenGL ES. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.monify.native"
+    android:versionCode="1"
+    android:versionName="0.1.0">
+
+    <!-- Only to reach Monify on your PC at 127.0.0.1, through `adb reverse`. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="Monify"
+        android:icon="@mipmap/ic_launcher"
+        android:hasCode="false"
+        android:allowBackup="false"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density">
+            <meta-data android:name="android.app.lib_name" android:value="monify_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

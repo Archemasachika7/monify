@@ -31,7 +31,9 @@ pub enum Market {
 
 pub fn market_of(symbol: &str) -> Market {
     let indian = symbol.ends_with(".NS") || symbol.ends_with(".BO");
-    if indian || ["^NSEI", "^NSEBANK", "^BSESN"].contains(&symbol) {
+    let index = symbol.starts_with("^CNX")
+        || ["^NSEI", "^NSEBANK", "^BSESN", "^INDIAVIX"].contains(&symbol);
+    if indian || index {
         Market::India
     } else {
         Market::Us

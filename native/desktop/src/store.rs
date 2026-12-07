@@ -1,6 +1,7 @@
 //! Loads data on worker threads, so the window never waits for the network.
 use crate::api::{
-    Account, ApiError, Client, IndexItem, Order, Reply, Ticket, User, order_request_id,
+    Account, ApiError, AssistantReply, Client, IndexItem, NewsReply, Order, Reply, Ticket, User,
+    order_request_id,
 };
 use eframe::egui::Context;
 use monify_engine::commands::market_of;
@@ -56,6 +57,23 @@ enum Message {
     Ordered(u64, Reply<Order>),
     Cancelled(u64, Reply<()>),
     WatchChanged(u64, Reply<()>),
+    News(u64, String, Reply<NewsReply>),
+    Asked(u64, String, Reply<AssistantReply>),
+}
+
+/// How long headlines are kept before asking again. The server also caches them for 15 minutes.
+const KEEP_NEWS: Duration = Duration::from_secs(15 * 60);
+
+struct SavedNews {
+    at: Instant,
+    loading: bool,
+    state: Load<Arc<NewsReply>>,
+}
+
+/// One question to the side bot and, once it arrives, its answer or the reason there is none.
+pub struct AskTurn {
+    pub question: String,
+    pub reply: Option<Result<AssistantReply, String>>,
 }
 
 type Task = Box<dyn FnOnce(&Client) -> Message + Send>;
@@ -87,6 +105,20 @@ pub struct Store {
     pub busy: bool,
     pending_order: Option<(Ticket, String)>,
     pub notice: Option<Notice>,
+    /// Whether the login being sent creates an account.
+    signing_up: bool,
+    /// Set once after a login or sign-up succeeds, so the app can play its welcome film.
+    /// True means a new account. A saved login found at startup does not set it.
+    pub welcome: Option<bool>,
+    /// How many demo orders have been confirmed by the server in this session (for the tour).
+    pub orders_placed: u64,
+    news: HashMap<String, SavedNews>,
+    /// The side bot's conversation for each stock in this session.
+    pub asks: HashMap<String, Vec<AskTurn>>,
+    pub asking: bool,
+    /// Set when the server says news or the side bot is turned off.
+    pub news_off: bool,
+    pub ask_off: bool,
 }
 
 fn now() -> f64 {
@@ -194,6 +226,14 @@ impl Store {
             busy: false,
             pending_order: None,
             notice: None,
+            signing_up: false,
+            welcome: None,
+            orders_placed: 0,
+            news: HashMap::new(),
+            asks: HashMap::new(),
+            asking: false,
+            news_off: false,
+            ask_off: false,
         }
     }
 
@@ -293,6 +333,7 @@ impl Store {
                     Ok((user, warning)) => {
                         self.user = Some(user);
                         self.checking_login = false;
+                        self.welcome = Some(self.signing_up);
                         self.notice = warning.map(|text| Notice {
                             text,
                             problem: true,
@@ -329,6 +370,7 @@ impl Store {
                 match reply {
                     Ok(order) => {
                         self.pending_order = None;
+                        self.orders_placed += 1;
                         let (text, problem) = describe(&order);
                         self.tell(text, problem);
                     }
@@ -359,6 +401,32 @@ impl Store {
                     Err(error) => self.action_failed(error),
                 }
             }
+            Message::News(login, symbol, reply) if login == self.login => {
+                self.news_off = matches!(&reply, Err(error) if error.status == Some(503));
+                let state = match reply {
+                    Ok(news) => Load::Ready(Arc::new(news)),
+                    Err(error) => Load::Failed(error.message),
+                };
+                self.news.insert(
+                    symbol,
+                    SavedNews {
+                        at: Instant::now(),
+                        loading: false,
+                        state,
+                    },
+                );
+            }
+            Message::Asked(login, symbol, reply) if login == self.login => {
+                self.asking = false;
+                self.ask_off = matches!(&reply, Err(error) if error.status == Some(503));
+                if let Some(turn) = self
+                    .asks
+                    .get_mut(&symbol)
+                    .and_then(|turns| turns.last_mut())
+                {
+                    turn.reply = Some(reply.map_err(|error| error.message));
+                }
+            }
             _ => {}
         }
     }
@@ -373,6 +441,9 @@ impl Store {
         self.account_at = None;
         self.account_loading = false;
         self.pending_order = None;
+        self.news.clear();
+        self.asks.clear();
+        self.asking = false;
     }
 
     fn expired(&mut self) {
@@ -422,6 +493,11 @@ impl Store {
     }
 
     /// Returns a stock's daily history, and starts loading it if needed.
+    /// The server connection, for one-off work a panel runs on its own thread.
+    pub fn client(&self) -> Arc<Client> {
+        self.client.clone()
+    }
+
     pub fn history(&mut self, symbol: &str) -> Load<Arc<Loaded>> {
         if self.connected != Some(true) && !self.histories.contains_key(symbol) {
             return Load::Loading;
@@ -469,6 +545,7 @@ impl Store {
             self.leave_account();
             self.busy = true;
             self.notice = None;
+            self.signing_up = name.is_some();
             let login = self.login;
             self.run(move |client| {
                 Message::LoggedIn(login, client.log_in(&email, &password, name))
@@ -524,6 +601,57 @@ impl Store {
             let login = self.login;
             self.run(move |client| Message::Cancelled(login, client.cancel(id)));
         }
+    }
+
+    /// Returns a stock's headlines, and starts loading them if needed. Needs a login.
+    pub fn news(&mut self, symbol: &str) -> Load<Arc<NewsReply>> {
+        if self.user.is_none() {
+            return Load::Failed("Log in to see news.".into());
+        }
+        let due = self
+            .news
+            .get(symbol)
+            .is_none_or(|saved| !saved.loading && saved.at.elapsed() >= KEEP_NEWS);
+        if due && self.connected == Some(true) {
+            let old = self.news.remove(symbol).map(|saved| saved.state);
+            self.news.insert(
+                symbol.to_string(),
+                SavedNews {
+                    at: Instant::now(),
+                    loading: true,
+                    state: old.unwrap_or(Load::Loading),
+                },
+            );
+            let (login, name) = (self.login, symbol.to_string());
+            self.run(move |client| {
+                let reply = client.news(&name);
+                Message::News(login, name, reply)
+            });
+        }
+        self.news
+            .get(symbol)
+            .map_or(Load::Loading, |saved| saved.state.clone())
+    }
+
+    /// Sends a question to the side bot. One question at a time.
+    pub fn ask(&mut self, symbol: &str, question: String) {
+        let question = question.trim().to_string();
+        if self.asking || self.user.is_none() || question.is_empty() {
+            return;
+        }
+        self.asking = true;
+        self.asks
+            .entry(symbol.to_string())
+            .or_default()
+            .push(AskTurn {
+                question: question.clone(),
+                reply: None,
+            });
+        let (login, name) = (self.login, symbol.to_string());
+        self.run(move |client| {
+            let reply = client.ask(&name, &question);
+            Message::Asked(login, name, reply)
+        });
     }
 
     pub fn watch(&mut self, symbol: String, add: bool) {

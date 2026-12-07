@@ -1,4 +1,5 @@
 //! Connects to Monify on this PC. These calls wait for a reply, so they run on worker threads.
+use crate::platform::session;
 use monify_engine::sessions::TimedBar;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -10,7 +11,6 @@ use ureq::{Agent, Body};
 
 const DEFAULT_SERVER: &str = "http://127.0.0.1:8793";
 const COOKIE: &str = "monify_session";
-const VAULT: &str = "Monify native app";
 const LARGEST_REPLY: u64 = 8 * 1024 * 1024;
 
 /// Only Monify on this PC is allowed, because the connection is not encrypted.
@@ -195,10 +195,6 @@ fn token_in_cookie(header: &str) -> Option<String> {
     is_token(value).then(|| value.to_string())
 }
 
-fn vault(server: &str) -> Result<keyring::Entry, keyring::Error> {
-    keyring::Entry::new(VAULT, server)
-}
-
 pub struct Client {
     agent: Agent,
     server: String,
@@ -216,7 +212,7 @@ impl Client {
             .http_status_as_error(false)
             .user_agent("Monify native app")
             .build();
-        let saved = vault(&server).and_then(|entry| entry.get_password()).ok();
+        let saved = session::get(&server);
         let session = Mutex::new(saved.filter(|token| is_token(token)));
         Self {
             agent: Agent::new_with_config(config),
@@ -243,7 +239,7 @@ impl Client {
         if session.as_deref() == Some(used) {
             *session = None;
             // An expired token cannot log anyone in, so failing to remove it is harmless.
-            let _ = vault(&self.server).and_then(|entry| entry.delete_credential());
+            let _ = session::remove(&self.server);
         }
     }
 
@@ -375,10 +371,10 @@ impl Client {
         let saved = {
             let mut session = self.lock();
             *session = Some(token.clone());
-            vault(&self.server).and_then(|entry| entry.set_password(&token))
+            session::set(&self.server, &token)
         };
-        let warning = saved.err().map(|_| {
-            "Logged in, but Windows could not save your login. You will need to log in again next time.".to_string()
+        let warning = (!saved).then(|| {
+            format!("Logged in, but {} could not save your login. You will need to log in again next time.", session::WHERE)
         });
         let user = self
             .me()?
@@ -394,17 +390,14 @@ impl Client {
         if session.as_deref() == Some(token.as_str()) {
             *session = None;
         }
-        let removed = match vault(&self.server).and_then(|entry| entry.delete_credential()) {
-            Ok(()) | Err(keyring::Error::NoEntry) => true,
-            Err(_) => false,
-        };
+        let removed = session::remove(&self.server);
         match (ended.is_ok(), removed) {
             (true, _) => None,
             (false, true) => Some(
-                "Logged out on this PC, but Monify could not end the session. It expires within 30 days.".into(),
+                "Logged out on this device, but Monify could not end the session. It expires within 30 days.".into(),
             ),
             (false, false) => Some(
-                "Monify could not end the session, and Windows could not remove the saved login. In Credential Manager, remove the Monify native app entry.".into(),
+                format!("Monify could not end the session, and the saved login could not be removed from {}.", session::WHERE),
             ),
         }
     }
@@ -418,7 +411,12 @@ impl Client {
     }
 
     pub fn chart(&self, symbol: &str) -> Reply<Chart> {
-        let reply: ChartReply = self.get("/chart", &[("symbol", symbol), ("range", "2Y")])?;
+        self.chart_range(symbol, "2Y")
+    }
+
+    /// Daily bars over a server range such as "2Y" or "5YD" (five years of daily bars, for the forecast).
+    pub fn chart_range(&self, symbol: &str, range: &str) -> Reply<Chart> {
+        let reply: ChartReply = self.get("/chart", &[("symbol", symbol), ("range", range)])?;
         let bars = reply.bars.into_iter().map(|bar| TimedBar {
             time: bar.time,
             open: bar.open,
@@ -488,11 +486,63 @@ impl Client {
         self.private::<Value>(&format!("/orders/{id}"), None, true)
             .map(|_| ())
     }
+
+    /// Recent headlines for one stock. 503 means the server has news turned off.
+    pub fn news(&self, symbol: &str) -> Reply<NewsReply> {
+        self.private(&format!("/news?symbol={}", encode(symbol)), None, false)
+    }
+
+    /// Asks the side bot about one stock. It is only sent public facts, never the account.
+    pub fn ask(&self, symbol: &str, question: &str) -> Reply<AssistantReply> {
+        self.private(
+            "/assistant",
+            Some(&json!({ "symbol": symbol, "question": question })),
+            false,
+        )
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Headline {
+    pub title: String,
+    pub source: String,
+    pub at: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct NewsReply {
+    pub provider: String,
+    pub items: Vec<Headline>,
+    pub note: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct AssistantReply {
+    pub answer: String,
+    pub footer: String,
+}
+
+/// Percent-encodes a ticker for a query string. Tickers may hold `^`, `&` and `=`.
+fn encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'-' | b'_' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tickers_are_encoded_for_query_strings() {
+        assert_eq!(encode("^NSEI"), "%5ENSEI");
+        assert_eq!(encode("M&M.NS"), "M%26M.NS");
+        assert_eq!(encode("EURUSD=X"), "EURUSD%3DX");
+    }
 
     #[test]
     fn order_request_ids_are_distinct_version_four_uuids() {

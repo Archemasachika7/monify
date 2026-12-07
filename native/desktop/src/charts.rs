@@ -2,13 +2,109 @@
 use crate::store::Loaded;
 use crate::theme;
 use crate::widgets::{grouped, pct};
-use eframe::egui::{Color32, Id, Stroke, Ui, Vec2b};
+use eframe::egui::{Align2, Color32, Id, RichText, Stroke, Ui, Vec2b};
 use egui_plot::{
     Bar as PlotBar, BarChart, BoxElem, BoxPlot, BoxSpread, FilledArea, GridInput, GridMark, HLine,
-    HoverPosition, Line, LineStyle, Plot, PlotPoints, Points,
+    HoverPosition, Line, LineStyle, Plot, PlotPoint, PlotPoints, Points, Text,
 };
+use monify_engine::forecast::Forecast;
 use monify_engine::risk::Bin;
+use monify_engine::structure::{GapState, Structure};
 use std::sync::Arc;
+
+enum Mark {
+    Label {
+        at: [f64; 2],
+        text: &'static str,
+        above: bool,
+    },
+    Segment {
+        name: &'static str,
+        points: [[f64; 2]; 2],
+        color: Color32,
+        dashed: bool,
+    },
+}
+
+/// Marks from `first` on: the latest ten swing labels, the latest four breaks (a dotted line from the broken
+/// swing to the close that broke it), and dashed edges for at most six gaps not yet filled. Past only.
+fn structure_marks(found: &Structure, len: usize, first: usize) -> Vec<Mark> {
+    let mut out = Vec::new();
+    let swings: Vec<_> = found
+        .swings
+        .iter()
+        .filter(|s| s.index >= first && !s.label.is_empty())
+        .collect();
+    let recent: Vec<_> = found.breaks.iter().filter(|b| b.index >= first).collect();
+    for item in recent.iter().rev().take(4) {
+        let points = [
+            [item.from as f64, item.level],
+            [item.index as f64, item.level],
+        ];
+        out.push(Mark::Segment {
+            name: "Breaks",
+            points,
+            color: theme::BLUE,
+            dashed: false,
+        });
+        let text = if item.choch { "CHoCH" } else { "BOS" };
+        // Halfway along the dotted line, where it is least likely to sit on a swing label.
+        out.push(Mark::Label {
+            at: [(item.from + item.index) as f64 / 2.0, item.level],
+            text,
+            above: item.up,
+        });
+    }
+    for swing in swings.iter().rev().take(10) {
+        out.push(Mark::Label {
+            at: [swing.index as f64, swing.price],
+            text: swing.label,
+            above: swing.high,
+        });
+    }
+    let open: Vec<_> = found
+        .gaps
+        .iter()
+        .filter(|g| g.index >= first && g.state != GapState::Filled)
+        .collect();
+    for gap in open.iter().rev().take(6) {
+        let (from, to) = ((gap.index - 2) as f64, len.saturating_sub(1) as f64);
+        for edge in [gap.top, gap.bottom] {
+            out.push(Mark::Segment {
+                name: "Open gaps",
+                points: [[from, edge], [to, edge]],
+                color: theme::WARN,
+                dashed: true,
+            });
+        }
+    }
+    out
+}
+
+/// Drops labels that would print over one kept earlier: breaks first, then the newest swings. `gap_x` is
+/// a label's width in bars and `room_y` its height in price, both at the chart's current size.
+fn spread_labels(marks: Vec<Mark>, gap_x: f64, room_y: f64) -> Vec<Mark> {
+    let mut kept: Vec<[f64; 2]> = Vec::new();
+    marks
+        .into_iter()
+        .filter(|mark| {
+            let Mark::Label { at, above, .. } = mark else {
+                return true;
+            };
+            let centre = [
+                at[0],
+                at[1] + if *above { room_y / 2.0 } else { -room_y / 2.0 },
+            ];
+            let clear = kept
+                .iter()
+                .all(|k| (k[0] - centre[0]).abs() >= gap_x || (k[1] - centre[1]).abs() >= room_y);
+            if clear {
+                kept.push(centre);
+            }
+            clear
+        })
+        .collect()
+}
 
 pub struct Series<'a> {
     pub name: &'a str,
@@ -40,7 +136,10 @@ pub fn legend(ui: &mut Ui, items: &[(&str, Color32)]) {
     ui.horizontal_wrapped(|ui| {
         for (name, color) in items {
             ui.spacing_mut().item_spacing.x = 5.0;
-            ui.colored_label(*color, "■");
+            // Drawn, not typed: Android's Roboto font has no "■" character.
+            let (rect, _) = ui
+                .allocate_exact_size(eframe::egui::vec2(10.0, 10.0), eframe::egui::Sense::hover());
+            ui.painter().rect_filled(rect, 2.0, *color);
             ui.label(crate::widgets::muted(*name).size(12.0));
             ui.add_space(8.0);
         }
@@ -245,30 +344,78 @@ pub fn average(closes: &[f64], days: usize) -> Vec<[f64; 2]> {
     out
 }
 
-/// Candles above volume. `fit` shows the last `range` days. After that, the user can drag and zoom.
+/// Candles above volume. `window` is (range, fit): `fit` shows the last `range` days. After that, the user
+/// can drag and zoom. `marks`, when given, adds swing labels, breaks of structure and open gaps.
 pub fn candles(
     ui: &mut Ui,
     id: Id,
     height: f32,
     loaded: &Arc<Loaded>,
     averages: &[(&str, Color32, Vec<[f64; 2]>)],
-    range: usize,
-    fit: bool,
+    overlay: (Option<&Structure>, Option<&Forecast>),
+    window: (usize, bool),
 ) {
-    let names: Vec<(&str, Color32)> = averages
+    let ((marks, forecast), (range, fit)) = (overlay, window);
+    let mut names: Vec<(&str, Color32)> = averages
         .iter()
         .map(|(name, color, _)| (*name, *color))
         .collect();
+    if marks.is_some() {
+        names.push(("Breaks", theme::BLUE));
+        names.push(("Open gaps", theme::WARN));
+    }
+    if forecast.is_some() {
+        names.push(("Model guess and range", theme::ink()));
+    }
     legend(ui, &names);
     let bars = &loaded.history.bars;
     let first = bars.len().saturating_sub(range);
+    let marks = marks.map(|found| structure_marks(found, bars.len(), first));
     let seen = &bars[first..];
-    let low = seen.iter().map(|bar| bar.low).fold(f64::INFINITY, f64::min);
-    let high = seen.iter().map(|bar| bar.high).fold(0.0, f64::max);
-    let margin = ((high - low) * 0.06).max(high * 0.001);
-    let x_range = first as f64 - 1.0..=bars.len() as f64 + 1.0;
+    // The forecast starts at the last close and runs one bar per trading day after it.
+    let ahead = forecast.map_or(0, |found| found.middle.len());
+    let future = |values: &[f64]| -> Vec<[f64; 2]> {
+        let last = bars.len() - 1;
+        std::iter::once([last as f64, bars[last].close])
+            .chain(
+                values
+                    .iter()
+                    .enumerate()
+                    .map(|(h, v)| [(last + h + 1) as f64, *v]),
+            )
+            .collect()
+    };
+    let lines = forecast.map(|found| {
+        [
+            future(&found.middle),
+            future(&found.low),
+            future(&found.high),
+        ]
+    });
+    let low = seen
+        .iter()
+        .map(|bar| bar.low)
+        .chain(forecast.iter().flat_map(|found| found.low.iter().copied()))
+        .fold(f64::INFINITY, f64::min);
+    let high = seen
+        .iter()
+        .map(|bar| bar.high)
+        .chain(forecast.iter().flat_map(|found| found.high.iter().copied()))
+        .fold(0.0, f64::max);
+    let x_range = first as f64 - 1.0..=(bars.len() + ahead) as f64 + 1.0;
     let has_volume = bars.iter().any(|bar| bar.volume > 0.0);
     let volume_height = if has_volume { 56.0 } else { 0.0 };
+    let price_height = (height - volume_height - 34.0).max(110.0);
+    // Swing labels sit just outside the highest high and lowest low, so leave about 16 px of room for them.
+    let label_room = if marks.is_some() { 16.0 } else { 0.0 };
+    let margin = ((high - low) * 0.06)
+        .max(high * 0.001)
+        .max((high - low) * label_room / (f64::from(price_height) - 2.0 * label_room).max(40.0));
+    // About 40 px wide and 13 px tall per label, measured in bars and in price at this size.
+    let bars_per_px =
+        (range as f64 + ahead as f64 + 2.0) / f64::from((ui.available_width() - 56.0).max(100.0));
+    let price_per_px = (high - low + 2.0 * margin) / f64::from(price_height - 20.0).max(60.0);
+    let marks = marks.map(|marks| spread_labels(marks, 40.0 * bars_per_px, 13.0 * price_per_px));
     let link = id.with("link");
 
     let candles: Vec<BoxElem> = bars
@@ -296,7 +443,7 @@ pub fn candles(
         .map(|(name, color, values)| (name.to_string(), *color, values.clone()))
         .collect();
     let (for_axis, for_hover) = (loaded.clone(), loaded.clone());
-    base(id, (height - volume_height - 34.0).max(110.0))
+    base(id, price_height)
         .link_axis(link, Vec2b::new(true, false))
         .x_axis_formatter(move |mark: GridMark, _| {
             let whole = mark.value >= 0.0 && mark.value.fract().abs() < 0.01;
@@ -338,6 +485,66 @@ pub fn candles(
                         .allow_hover(false),
                 );
             }
+            if let Some([middle, low, high]) = lines {
+                for (name, points, style) in [
+                    ("Model range", low, LineStyle::dotted_dense()),
+                    ("Model range", high, LineStyle::dotted_dense()),
+                    ("Model guess", middle, LineStyle::dashed_dense()),
+                ] {
+                    let color = if name == "Model guess" {
+                        theme::ink()
+                    } else {
+                        theme::muted()
+                    };
+                    plot.line(
+                        Line::new(name, points)
+                            .color(color)
+                            .width(1.5)
+                            .style(style)
+                            .allow_hover(false),
+                    );
+                }
+            }
+            for mark in marks.into_iter().flatten() {
+                match mark {
+                    Mark::Label { at, text, above } => {
+                        let anchor = if above {
+                            Align2::CENTER_BOTTOM
+                        } else {
+                            Align2::CENTER_TOP
+                        };
+                        plot.text(
+                            Text::new(
+                                "Swings",
+                                PlotPoint::new(at[0], at[1]),
+                                RichText::new(text).size(10.0),
+                            )
+                            .color(theme::muted())
+                            .anchor(anchor)
+                            .allow_hover(false),
+                        );
+                    }
+                    Mark::Segment {
+                        name,
+                        points,
+                        color,
+                        dashed,
+                    } => {
+                        let style = if dashed {
+                            LineStyle::dashed_dense()
+                        } else {
+                            LineStyle::dotted_dense()
+                        };
+                        plot.line(
+                            Line::new(name, points.to_vec())
+                                .color(color)
+                                .width(1.0)
+                                .style(style)
+                                .allow_hover(false),
+                        );
+                    }
+                }
+            }
         });
 
     if has_volume {
@@ -363,5 +570,37 @@ pub fn candles(
                         .allow_hover(false),
                 );
             });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels_that_would_overlap_are_dropped() {
+        let label = |x: f64, y: f64, text| Mark::Label {
+            at: [x, y],
+            text,
+            above: true,
+        };
+        let kept = spread_labels(
+            vec![
+                label(10.0, 100.0, "BOS"),
+                label(11.0, 100.5, "HH"),
+                label(30.0, 100.0, "HL"),
+                label(10.0, 120.0, "LH"),
+            ],
+            5.0,
+            2.0,
+        );
+        let texts: Vec<_> = kept
+            .iter()
+            .filter_map(|m| match m {
+                Mark::Label { text, .. } => Some(*text),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts, ["BOS", "HL", "LH"]);
     }
 }

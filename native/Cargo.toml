@@ -1,5 +1,5 @@
 [workspace]
-members = ["desktop", "engine"]
+members = ["android", "desktop", "engine"]
 resolver = "3"
 
 [profile.release]

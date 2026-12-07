@@ -8,12 +8,16 @@
 pub mod commands;
 pub mod correlation;
 pub mod data;
+#[cfg(feature = "forecast")]
+pub mod forecast;
 pub mod keep;
 pub mod math;
 pub mod options;
 pub mod pairs;
+pub mod regime;
 pub mod risk;
 pub mod scenarios;
 pub mod sessions;
+pub mod structure;
 pub mod treemap;
 pub mod volatility;

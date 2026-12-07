@@ -1,9 +1,16 @@
 //! The main window: command line, market list, panes and account.
+use crate::Hooks;
 use crate::account::AccountView;
+use crate::journey::{Journey, Outcome as Trip};
+use crate::launch::Launch;
 use crate::panels::{self, View};
+use crate::platform::HAS_TOOLS;
+use crate::promises::{Outcome, Promises};
 use crate::store::{Load, Store};
 use crate::theme;
-use crate::widgets::{brand, change, empty, grouped, muted, note};
+use crate::tour::{Signals, Targets, Tour};
+use crate::welcome::{Balance, Welcome};
+use crate::widgets::{brand, change, empty, muted, note};
 use crate::workspace::{PANELS, Workspace, is_panel};
 use eframe::egui::{
     Align, Button, CentralPanel, ComboBox, Context, Event, Frame, Grid, Id, Key, Layout, Modal,
@@ -37,12 +44,33 @@ pub struct App {
     /// The page and number of panes now shown, and when they first appeared, so a change can fade in.
     view: (Page, usize),
     shown_at: f64,
+    /// The money film that plays once after logging in.
+    welcome: Option<Welcome>,
+    /// The first-open film, the three promises and the tour (MOTION_STORY.md).
+    launch: Option<Launch>,
+    /// The 3D opening trip, "What is money?". The flat launch film is used if the GPU cannot draw it.
+    journey: Option<Journey>,
+    promises: Option<Promises>,
+    tour: Option<Tour>,
+    /// Where tour targets were drawn this frame, and how many tickers have been picked.
+    targets: Targets,
+    picks: u64,
+    hooks: Hooks,
+    /// Reduced motion is on (Windows animation effects off, or Android "Remove animations"): films are skipped.
+    still: bool,
+    /// Whether the on-screen keyboard was last asked to show.
+    keyboard: bool,
+    /// On a narrow screen the market list is hidden until opened.
+    markets_open: bool,
+    /// The moving index strip under the top bar.
+    ticker: crate::ticker::Ticker,
 }
 
 impl App {
-    pub fn new(ctx: &Context, store: Store, workspace: Workspace) -> Self {
+    pub fn new(ctx: &Context, store: Store, workspace: Workspace, hooks: Hooks) -> Self {
         theme::apply(ctx);
         store.attach(ctx);
+        let still = hooks.reduced_motion || crate::platform::reduced_motion();
         Self {
             store,
             saved: workspace.clone(),
@@ -57,7 +85,34 @@ impl App {
             help: false,
             view: (Page::Desk, 0),
             shown_at: 0.0,
+            welcome: None,
+            launch: None,
+            journey: (!crate::launch::seen()).then(crate::launch::remember).filter(|_| !still).map(|_| Journey::new()),
+            promises: None,
+            tour: None,
+            targets: Targets::default(),
+            picks: 0,
+            hooks,
+            still,
+            keyboard: false,
+            markets_open: false,
+            ticker: crate::ticker::Ticker::default(),
         }
+        .with_test_film()
+    }
+
+    /// Test builds only: starts the film named in MONIFY_TEST_FILM instead of the first-open intro.
+    fn with_test_film(self) -> Self {
+        #[cfg(feature = "test-hooks")]
+        if let Ok(film) = std::env::var("MONIFY_TEST_FILM") {
+            let mut app = self;
+            app.launch = (film == "launch").then(Launch::new);
+            app.journey = (film == "journey").then(Journey::new);
+            app.promises = (film == "promises").then(Promises::new);
+            app.tour = (film == "tour").then(Tour::new);
+            return app;
+        }
+        self
     }
 
     fn run_command(&mut self) {
@@ -146,62 +201,72 @@ impl App {
         self.help |= help;
     }
 
+    /// Screens narrower than this, such as phones, get a compact layout.
+    fn narrow(ui: &Ui) -> bool {
+        ui.ctx().content_rect().width() < 760.0
+    }
+
     fn top_bar(&mut self, ui: &mut Ui) {
+        if Self::narrow(ui) {
+            ui.horizontal_wrapped(|ui| {
+                brand(ui);
+                ui.label(RichText::new("Monify").font(theme::bold(18.0)));
+                for (page, name) in [(Page::Desk, "Desk"), (Page::Account, "Account")] {
+                    let tab = ui.selectable_value(&mut self.page, page, name);
+                    if page == Page::Account {
+                        self.targets.account_tab = Some(tab.rect);
+                    }
+                }
+                self.targets.markets =
+                    Some(ui.toggle_value(&mut self.markets_open, "Markets").rect);
+                // One pane fills a phone screen; these choose which pane to show.
+                if self.workspace.layout > 1 && self.page == Page::Desk {
+                    for pane in 0..self.workspace.layout {
+                        ui.selectable_value(
+                            &mut self.workspace.focus,
+                            pane,
+                            format!("P{}", pane + 1),
+                        );
+                    }
+                }
+                if ui.button("Help").clicked() {
+                    self.help = true;
+                }
+            });
+            let width = ui.available_width();
+            self.command_line(ui, width);
+            if !self.message.is_empty() {
+                ui.colored_label(theme::WARN, &self.message);
+            }
+            return;
+        }
         ui.horizontal(|ui| {
             brand(ui);
             ui.label(RichText::new("Monify").font(theme::bold(20.0)));
             ui.add_space(6.0);
             let width = (ui.available_width() - 550.0).max(120.0);
-            let edit = TextEdit::singleline(&mut self.command)
-                .id(Id::unique(COMMAND))
-                .hint_text("Type a ticker and code, such as TCS VOL. Press / to start.")
-                .font(theme::bold(16.0))
-                .desired_width(width);
-            let response = ui.add_sized([width, 34.0], edit);
-            // Screen readers need a name, because the hint disappears once there is text.
-            ui.ctx()
-                .accesskit_node_builder(response.id, |node| node.set_label("Command line"));
-            if response.changed() {
-                self.message.clear();
-            }
-            let (enter, up, down) = ui.input(|input| {
-                (
-                    input.key_pressed(Key::Enter),
-                    input.key_pressed(Key::ArrowUp),
-                    input.key_pressed(Key::ArrowDown),
-                )
-            });
-            if response.lost_focus() && enter {
-                self.run_command();
-                response.request_focus();
-            } else if response.has_focus() && (up || down) && !self.earlier.is_empty() {
-                let last = self.earlier.len();
-                self.earlier_at = if up {
-                    self.earlier_at.saturating_sub(1)
-                } else {
-                    (self.earlier_at + 1).min(last)
-                };
-                self.command = self
-                    .earlier
-                    .get(self.earlier_at)
-                    .cloned()
-                    .unwrap_or_default();
-            }
+            self.command_line(ui, width);
 
             for (page, name) in [(Page::Desk, "Desk"), (Page::Account, "Account")] {
-                ui.selectable_value(&mut self.page, page, name);
-            }
-            ui.menu_button("Tools", |ui| {
-                for &(code, label, _) in crate::tools::TOOLS {
-                    if ui.button(label).clicked() {
-                        let active = &self.workspace.panes[self.workspace.focus].symbol;
-                        self.message = crate::tools::open(self.store.server(), code, Some(active))
-                            .err()
-                            .unwrap_or_default();
-                        ui.close();
-                    }
+                let tab = ui.selectable_value(&mut self.page, page, name);
+                if page == Page::Account {
+                    self.targets.account_tab = Some(tab.rect);
                 }
-            });
+            }
+            if HAS_TOOLS {
+                ui.menu_button("Tools", |ui| {
+                    for &(code, label, _) in crate::tools::TOOLS {
+                        if ui.button(label).clicked() {
+                            let active = &self.workspace.panes[self.workspace.focus].symbol;
+                            self.message =
+                                crate::tools::open(self.store.server(), code, Some(active))
+                                    .err()
+                                    .unwrap_or_default();
+                            ui.close();
+                        }
+                    }
+                });
+            }
             ui.separator();
             for panes in [1, 2, 4] {
                 let about = format!("Show {panes} {}", if panes == 1 { "pane" } else { "panes" });
@@ -228,32 +293,59 @@ impl App {
         }
     }
 
-    fn tape(&mut self, ui: &mut Ui) {
-        let mut picked = None;
-        ScrollArea::horizontal().id_salt("tape").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                for item in &self.store.indices {
-                    let Some(quote) = &item.quote else { continue };
-                    let name = Button::new(muted(&item.label)).frame(false);
-                    if ui
-                        .add(name)
-                        .on_hover_text(format!("Show {}", item.symbol))
-                        .clicked()
-                    {
-                        picked = Some(item.symbol.clone());
-                    }
-                    ui.label(grouped(quote.price, 2));
-                    change(ui, quote.change_pct);
-                    ui.add_space(12.0);
-                }
-            });
+    fn command_line(&mut self, ui: &mut Ui, width: f32) {
+        let edit = TextEdit::singleline(&mut self.command)
+            .id(Id::unique(COMMAND))
+            .hint_text("Type a ticker and code, such as TCS VOL. Press / to start.")
+            .font(theme::bold(16.0))
+            .desired_width(width);
+        let response = ui.add_sized([width, 34.0], edit);
+        self.targets.command = Some(response.rect);
+        // Screen readers need a name, because the hint disappears once there is text.
+        // (egui's screen-reader support is not available in Android's NativeActivity.)
+        #[cfg(not(target_os = "android"))]
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_label("Command line"));
+        if response.changed() {
+            self.message.clear();
+        }
+        let (enter, up, down) = ui.input(|input| {
+            (
+                input.key_pressed(Key::Enter),
+                input.key_pressed(Key::ArrowUp),
+                input.key_pressed(Key::ArrowDown),
+            )
         });
+        if response.lost_focus() && enter {
+            self.run_command();
+            response.request_focus();
+        } else if response.has_focus() && (up || down) && !self.earlier.is_empty() {
+            let last = self.earlier.len();
+            self.earlier_at = if up {
+                self.earlier_at.saturating_sub(1)
+            } else {
+                (self.earlier_at + 1).min(last)
+            };
+            self.command = self
+                .earlier
+                .get(self.earlier_at)
+                .cloned()
+                .unwrap_or_default();
+        }
+    }
+
+    fn tape(&mut self, ui: &mut Ui) {
+        let picked = self
+            .ticker
+            .show(ui, &self.store.indices, self.store.connected);
         self.pick(picked);
     }
 
     /// Opens a ticker on the Desk.
     fn pick(&mut self, symbol: Option<String>) {
         if let Some(symbol) = symbol {
+            self.picks += 1;
+            self.markets_open = false;
             self.workspace.apply(None, Some(&symbol), None);
             self.page = Page::Desk;
         }
@@ -361,6 +453,15 @@ impl App {
 
     fn desk(&mut self, ui: &mut Ui) {
         let area = ui.available_rect_before_wrap();
+        if Self::narrow(ui) {
+            // A phone shows one pane at a time; the P1 to P4 buttons switch between them.
+            let focus = self.workspace.focus.min(self.workspace.layout - 1);
+            self.targets.pane = Some(area);
+            let picked = self.pane(ui, focus, area);
+            ui.advance_cursor_after_rect(area);
+            self.pick(picked);
+            return;
+        }
         let gap = 6.0;
         let (columns, rows) = match self.workspace.layout {
             1 => (1, 1),
@@ -379,6 +480,9 @@ impl App {
                 area.top() + (size.y + gap) * row as f32,
             );
             let rect = Rect::from_min_size(corner, size);
+            if index == self.workspace.focus {
+                self.targets.pane = Some(rect);
+            }
             let chosen = self.pane(ui, index, rect);
             if chosen.is_some() {
                 picked = chosen;
@@ -471,9 +575,28 @@ impl App {
             ui.label("/ or Ctrl+K: command line. Up and Down: earlier commands.");
             ui.label("Ctrl+1 to Ctrl+4: choose a pane. F1: help.");
             ui.label("On the price chart, drag to move, use Ctrl+scroll to zoom, and double-click to show everything.");
-            ui.button("Close").clicked()
+            ui.horizontal(|ui| {
+                if ui.button("Play the intro").clicked() {
+                    if crate::journey::failed() {
+                        self.launch = Some(Launch::new());
+                    } else {
+                        self.journey = Some(Journey::new());
+                    }
+                }
+                if ui.button("Take the tour").clicked() {
+                    self.page = Page::Desk;
+                    self.tour = Some(Tour::new());
+                }
+                ui.button("Close").clicked()
+            })
+            .inner
         });
-        if response.inner || response.should_close() {
+        if response.inner
+            || response.should_close()
+            || self.launch.is_some()
+            || self.journey.is_some()
+            || self.tour.is_some()
+        {
             self.help = false;
         }
     }
@@ -492,8 +615,56 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         theme::follow_windows(&ctx);
         self.store.update(&ctx);
-        self.shortcuts(&ctx);
+        self.targets = Targets::default();
+        if let Some(signup) = self.store.welcome.take() {
+            // The film ends by zooming into the account, where the practice money now is.
+            let name = self
+                .store
+                .user
+                .as_ref()
+                .map(|user| user.name.clone())
+                .unwrap_or_default();
+            if self.still {
+                // No film: go straight to the account, where the practice money now is.
+                if signup {
+                    self.promises = Some(Promises::new());
+                }
+            } else {
+                self.welcome = Some(Welcome::new(signup, name));
+            }
+            self.page = Page::Account;
+        }
+        if self.welcome.is_none()
+            && self.launch.is_none()
+            && self.journey.is_none()
+            && self.promises.is_none()
+        {
+            self.shortcuts(&ctx);
+        }
 
+        // Keeps the app clear of Android's status bar at the top and navigation bar at the bottom.
+        if let Some(insets) = &self.hooks.insets {
+            let [top, bottom] = insets();
+            let ppp = ctx.pixels_per_point();
+            let safe = Frame::new().fill(theme::bg());
+            for (name, size, at_top) in [
+                ("safe-top", top / ppp, true),
+                ("safe-bottom", bottom / ppp, false),
+            ] {
+                if size > 0.5 {
+                    let panel = if at_top {
+                        Panel::top(name)
+                    } else {
+                        Panel::bottom(name)
+                    };
+                    panel
+                        .frame(safe)
+                        .exact_size(size)
+                        .resizable(false)
+                        .show(ui, |_| {});
+                }
+            }
+        }
         let bar = Frame::new().fill(theme::bg()).inner_margin(8);
         Panel::top("top").frame(bar).show(ui, |ui| self.top_bar(ui));
         if !self.store.indices.is_empty() {
@@ -503,11 +674,17 @@ impl eframe::App for App {
         Panel::bottom("status")
             .frame(bar)
             .show(ui, |ui| self.status_bar(ui));
-        Panel::left("markets")
-            .frame(bar)
-            .exact_size(176.0)
-            .resizable(false)
-            .show(ui, |ui| self.market_list(ui));
+        let narrow = ctx.content_rect().width() < 760.0;
+        if !narrow || self.markets_open {
+            let list = Panel::left("markets")
+                .frame(bar)
+                .exact_size(if narrow { 150.0 } else { 176.0 })
+                .resizable(false)
+                .show(ui, |ui| self.market_list(ui));
+            if !narrow {
+                self.targets.markets = Some(list.response.rect);
+            }
+        }
         let main = Frame::new().fill(theme::bg()).inner_margin(6);
         CentralPanel::default().frame(main).show(ui, |ui| {
             // A new page or layout fades in over 0.18 seconds.
@@ -543,6 +720,101 @@ impl eframe::App for App {
             }
         });
         self.help(&ctx);
+        if let Some(welcome) = &mut self.welcome {
+            let worth = |currency: &str| match &self.store.account {
+                Load::Ready(account) => account
+                    .portfolio
+                    .funds
+                    .iter()
+                    .find(|fund| fund.currency == currency)
+                    .map(|fund| fund.net_worth),
+                _ => None,
+            };
+            #[cfg_attr(not(feature = "test-hooks"), allow(unused_mut))]
+            let mut balance = Balance {
+                inr: worth("INR"),
+                usd: worth("USD"),
+            };
+            #[cfg(feature = "test-hooks")]
+            if std::env::var_os("MONIFY_TEST_FILM").is_some() && balance.inr.is_none() {
+                balance = Balance {
+                    inr: Some(1_000_000.0),
+                    usd: Some(10_000.0),
+                };
+            }
+            if !welcome.show(&ctx, &balance) {
+                // After a first sign-up, the three promises follow the film.
+                if welcome.is_signup() {
+                    self.promises = Some(Promises::new());
+                }
+                self.welcome = None;
+            }
+        } else if let Some(promises) = &mut self.promises {
+            match promises.show(&ctx) {
+                Outcome::Showing => {}
+                Outcome::Done => self.promises = None,
+                Outcome::Tour => {
+                    self.promises = None;
+                    self.page = Page::Desk;
+                    self.tour = Some(Tour::new());
+                }
+            }
+        } else if let Some(tour) = &mut self.tour {
+            let focus = self.workspace.focus.min(self.workspace.layout - 1);
+            let signals = Signals {
+                pane_code: self.workspace.panes[focus].code.clone(),
+                picks: self.picks,
+                orders: self.store.orders_placed,
+                on_account: self.page == Page::Account,
+            };
+            let mut targets = self.targets.clone();
+            targets.ticket = self.account.ticket_rect;
+            targets.funds = self.account.funds_rect;
+            if !tour.show(&ctx, &targets, &signals) {
+                self.tour = None;
+            }
+        }
+        // The first-open film covers everything, including the films above.
+        if let Some(launch) = &mut self.launch
+            && !launch.show(&ctx)
+        {
+            self.launch = None;
+        }
+        // The 3D trip covers everything too. If the GPU refuses it, the flat film plays instead.
+        if self.journey.is_some() && crate::journey::failed() {
+            self.journey = None;
+            self.launch = Some(Launch::new());
+        }
+        let trip = self.journey.as_mut().map(|journey| journey.show(&ctx));
+        if let Some(trip) = trip.filter(|trip| *trip != Trip::Showing) {
+            self.journey = None;
+            match trip {
+                Trip::Showing | Trip::Desk => self.page = Page::Desk,
+                Trip::LogIn => {
+                    self.page = Page::Account;
+                    self.account.signup = false;
+                }
+                Trip::SignUp => {
+                    self.page = Page::Account;
+                    self.account.signup = true;
+                }
+                Trip::Trade => self.page = Page::Account,
+                Trip::Tool(code) => {
+                    if let Err(message) = crate::tools::open(self.store.server(), code, None) {
+                        self.message = message;
+                    }
+                }
+            }
+        }
+
+        // Android shows its on-screen keyboard only when asked, so ask whenever a text field is in use.
+        if let Some(keyboard) = &self.hooks.keyboard {
+            let wanted = ctx.egui_wants_keyboard_input();
+            if wanted != self.keyboard {
+                self.keyboard = wanted;
+                keyboard(wanted);
+            }
+        }
 
         if self.workspace != self.saved {
             self.workspace.save();

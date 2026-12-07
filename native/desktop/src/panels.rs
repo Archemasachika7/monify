@@ -12,12 +12,14 @@ use eframe::egui::{
 use monify_engine::commands::{INDIA, Market, US, default_peer, market_of, short};
 use monify_engine::correlation::{Correlation, correlation_matrix};
 use monify_engine::data::{Day, History, log_returns};
+use monify_engine::forecast::{Forecast, Record, forecast};
 use monify_engine::options::{OptionInput, OptionKind, black_scholes, implied_vol};
 use monify_engine::pairs::{Pair, Verdict, pair_analysis};
 use monify_engine::risk::{
     Distribution, Performance, VarBacktest, backtest_var, distribution, performance,
 };
 use monify_engine::scenarios::{ScenarioOptions, Scenarios, bootstrap_paths};
+use monify_engine::structure::{Structure, structure};
 use monify_engine::volatility::{
     CONE_WINDOWS, ConeRow, VolModel, rolling_vol, vol_cone, volatility,
 };
@@ -55,6 +57,13 @@ const FIELDS: [&str; 6] = [
 /// What the user chose in one pane, plus its saved results.
 pub struct View {
     range: usize,
+    /// Show swing labels, breaks of structure and open gaps on the price chart.
+    structure: bool,
+    marks: Memo<Structure>,
+    /// MODEL – FORECAST: off until the user turns it on.
+    forecast_on: bool,
+    forecast: Background<Result<Forecast, String>>,
+    mood: crate::mood::MoodView,
     /// The stock and range the price chart was last fitted to.
     fitted: String,
     averages: Memo<Vec<Average>>,
@@ -78,6 +87,13 @@ impl Default for View {
     fn default() -> Self {
         Self {
             range: 126,
+            structure: true,
+            marks: Memo::default(),
+            // Test builds only: MONIFY_TEST_FORECAST=1 starts every pane with the forecast on.
+            forecast_on: cfg!(feature = "test-hooks")
+                && std::env::var_os("MONIFY_TEST_FORECAST").is_some(),
+            forecast: Background::default(),
+            mood: Default::default(),
             fitted: String::new(),
             averages: Memo::default(),
             performance: Memo::default(),
@@ -126,13 +142,17 @@ pub fn show(
     let symbol = pane.symbol.as_str();
     match pane.code.as_str() {
         "CORR" => return correlation(ui, symbol, view, store),
+        "MOOD" => crate::mood::mood(ui, id, symbol, &mut view.mood, store),
+        "SECT" => return crate::mood::sectors(ui, symbol, &mut view.mood, store),
+        "NEWS" => crate::news::news(ui, symbol, store),
+        "ASK" => crate::news::ask(ui, id, symbol, store),
         "PAIR" => pair(ui, id, pane, view, store),
         code => {
             let loaded = ready(ui, store, symbol)?;
             let key = format!("{symbol} {}", loaded.version);
             let id = id.with((code, symbol));
             match code {
-                "GP" => price(ui, id, &key, &loaded, view),
+                "GP" => price(ui, id, &key, &loaded, view, store),
                 "VOL" => vol(ui, id, &key, &loaded, view),
                 "DIST" => tail(ui, id, &key, &loaded, view),
                 "MC" => scenarios(ui, id, &key, &loaded, view),
@@ -141,6 +161,25 @@ pub fn show(
         }
     }
     None
+}
+
+/// Trading days the MODEL – FORECAST shows.
+const FORECAST_STEPS: usize = 20;
+
+/// One line saying how the model did on this stock’s past, in plain words (same words as the web app).
+fn record_text(record: &Record, steps: usize) -> String {
+    let verdict = if record.beats_flat() {
+        "It missed by less than the guess “the price stays the same”"
+    } else {
+        "It did no better than the guess “the price stays the same”"
+    };
+    format!(
+        "Tested on {} past {steps}-day stretches of this stock: average miss {:.1}%, against {:.1}% for “no change”. Direction right {:.0}% of the time. {verdict}.",
+        record.tests,
+        record.model_miss * 100.0,
+        record.flat_miss * 100.0,
+        record.direction * 100.0
+    )
 }
 
 /// Space left for a chart after saving room for what goes below it.
@@ -158,7 +197,7 @@ fn source_name(source: &str) -> &str {
     }
 }
 
-fn price(ui: &mut Ui, id: Id, key: &str, loaded: &Arc<Loaded>, view: &mut View) {
+fn price(ui: &mut Ui, id: Id, key: &str, loaded: &Arc<Loaded>, view: &mut View, store: &Store) {
     let bars = &loaded.history.bars;
     let Some(last) = bars.last() else { return };
     ui.horizontal_wrapped(|ui| {
@@ -171,7 +210,25 @@ fn price(ui: &mut Ui, id: Id, key: &str, loaded: &Arc<Loaded>, view: &mut View) 
             &mut view.range,
             &[(63, "3M"), (126, "6M"), (252, "1Y"), (504, "2Y")],
         );
+        ui.checkbox(&mut view.structure, "Structure")
+            .on_hover_text("Swing highs and lows (HH, HL, LH, LL), closes past the last swing (BOS with the trend, CHoCH against it) and three-bar gaps still open. These describe what price already did; a swing is only known two bars later.");
+        ui.checkbox(&mut view.forecast_on, "MODEL – FORECAST")
+            .on_hover_text("A small open model (IBM Granite TinyTimeMixer) guesses the next 20 trading days from five years of past closes, on this computer. The range comes from how wrong it was on this stock’s own past. Often wrong. Practice only, not advice.");
     });
+    let forecast = view.forecast_on.then(|| {
+        let (client, symbol) = (store.client(), loaded.history.symbol.clone());
+        view.forecast
+            .get(ui.ctx(), &format!("{key} forecast"), move || {
+                let chart = client.chart_range(&symbol, "5YD").map_err(|e| e.message)?;
+                let closes: Vec<f64> = chart.bars.iter().map(|bar| bar.close).collect();
+                forecast(&closes, FORECAST_STEPS)
+            })
+    });
+    let forecast = forecast.map(|found| found.map(|(result, _)| result));
+    let drawn = match forecast {
+        Some(Some(Ok(found))) => Some(found),
+        _ => None,
+    };
     let averages = view.averages.get(key, || {
         let closes: Vec<f64> = bars.iter().map(|bar| bar.close).collect();
         vec![
@@ -188,18 +245,45 @@ fn price(ui: &mut Ui, id: Id, key: &str, loaded: &Arc<Loaded>, view: &mut View) 
             ),
         ]
     });
-    let shown = format!("{} {}", loaded.history.symbol, view.range);
+    // Fit again when a forecast appears or goes, so the days ahead are in view.
+    let shown = format!(
+        "{} {} {}",
+        loaded.history.symbol,
+        view.range,
+        drawn.is_some()
+    );
     let fit = view.fitted != shown;
     view.fitted = shown;
+    let marks = view.structure.then(|| {
+        view.marks.get(key, || {
+            let hlc: Vec<(f64, f64, f64)> = bars
+                .iter()
+                .map(|bar| (bar.high, bar.low, bar.close))
+                .collect();
+            structure(&hlc)
+        })
+    });
     charts::candles(
         ui,
         id,
         chart_height(ui, 92.0),
         loaded,
         averages,
-        view.range,
-        fit,
+        (marks, drawn),
+        (view.range, fit),
     );
+    match forecast {
+        Some(None) => note(ui, "Running the forecast model on five years of closes…"),
+        Some(Some(Err(problem))) => note(ui, &format!("MODEL – FORECAST: {problem}")),
+        Some(Some(Ok(found))) => note(
+            ui,
+            &format!(
+                "A model’s guess from past prices — often wrong. Practice only, not advice. {}",
+                record_text(&found.record, FORECAST_STEPS)
+            ),
+        ),
+        None => {}
+    }
 
     let range = view.range;
     let result = view.performance.get(&format!("{key} {range}"), || {
@@ -754,6 +838,8 @@ pub fn needs(pane: &Pane) -> Vec<&str> {
     match pane.code.as_str() {
         "CORR" => sample(&pane.symbol),
         "PAIR" => vec![&pane.symbol, peer(pane)],
+        code @ ("MOOD" | "SECT") => crate::mood::needs(code, &pane.symbol),
+        "NEWS" | "ASK" => Vec::new(),
         _ => vec![&pane.symbol],
     }
 }

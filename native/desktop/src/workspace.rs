@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 
 /// The panels in the native app. MON, MAP and DES need NSE data, which is turned off.
-pub const PANELS: [(&str, &str, &str); 7] = [
+pub const PANELS: [(&str, &str, &str); 11] = [
     (
         "GP",
         "Price chart",
@@ -33,9 +33,29 @@ pub const PANELS: [(&str, &str, &str); 7] = [
         "Clustered correlations across a market sample",
     ),
     (
+        "MOOD",
+        "Market mood",
+        "Index trend, directness, daily range and fear gauge against the last year",
+    ),
+    (
+        "SECT",
+        "Sectors",
+        "Sector indices against the main index over a day, week or month",
+    ),
+    (
         "OV",
         "Option value",
         "Black-Scholes price, Greeks and implied volatility",
+    ),
+    (
+        "NEWS",
+        "News",
+        "Recent headlines for this stock from the server’s news service (off by default)",
+    ),
+    (
+        "ASK",
+        "Ask",
+        "An AI helper that explains this stock’s chart and news. Never advice (off by default)",
     ),
 ];
 
@@ -148,11 +168,7 @@ impl Workspace {
 }
 
 fn file() -> Option<PathBuf> {
-    Some(
-        PathBuf::from(std::env::var_os("APPDATA")?)
-            .join("Monify")
-            .join("native-desk.json"),
-    )
+    Some(crate::platform::data_dir()?.join("native-desk.json"))
 }
 
 #[cfg(test)]

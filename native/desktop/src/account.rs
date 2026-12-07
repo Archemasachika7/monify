@@ -12,7 +12,7 @@ use std::mem;
 const MOST_SHARES: u32 = 1_000_000;
 
 pub struct AccountView {
-    signup: bool,
+    pub(crate) signup: bool,
     name: String,
     email: String,
     password: String,
@@ -24,6 +24,12 @@ pub struct AccountView {
     problem: String,
     /// An order waiting for the user to confirm it.
     confirm: Option<Ticket>,
+    /// When the login note last creased after a failed login.
+    crease_at: Option<f64>,
+    was_busy: bool,
+    /// Where the funds and the demo order card were drawn, for the tour.
+    pub funds_rect: Option<eframe::egui::Rect>,
+    pub ticket_rect: Option<eframe::egui::Rect>,
 }
 
 impl Default for AccountView {
@@ -40,11 +46,15 @@ impl Default for AccountView {
             limit: String::new(),
             problem: String::new(),
             confirm: None,
+            crease_at: None,
+            was_busy: false,
+            funds_rect: None,
+            ticket_rect: None,
         }
     }
 }
 
-fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) -> eframe::egui::Rect {
     Frame::new()
         .fill(theme::panel())
         .stroke((1.0, theme::line()))
@@ -53,7 +63,9 @@ fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             add(ui);
-        });
+        })
+        .response
+        .rect
 }
 
 fn field(ui: &mut Ui, name: &str, text: &mut String, password: bool) -> bool {
@@ -62,17 +74,26 @@ fn field(ui: &mut Ui, name: &str, text: &mut String, password: bool) -> bool {
         .password(password)
         .desired_width(260.0);
     let response = ui.add(edit).labelled_by(label.id);
+    // On a phone the keyboard covers the lower half, so a field scrolls into view when chosen.
+    if response.gained_focus() {
+        response.scroll_to_me(Some(eframe::egui::Align::Center));
+    }
     response.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter))
 }
 
 impl AccountView {
     pub fn show(&mut self, ui: &mut Ui, store: &mut Store) {
+        self.funds_rect = None;
+        self.ticket_rect = None;
         if store.user.is_none() {
             self.confirm = None;
             if store.checking_login {
                 return empty(ui, "Checking your saved login…", true);
             }
-            return self.log_in(ui, store);
+            ScrollArea::vertical()
+                .id_salt("login")
+                .show(ui, |ui| self.log_in(ui, store));
+            return;
         }
         ScrollArea::vertical().show(ui, |ui| {
             let account = match &store.account {
@@ -94,8 +115,8 @@ impl AccountView {
                     format!("These numbers may be out of date. {error}"),
                 );
             }
-            funds(ui, &account);
-            card(ui, |ui| self.ticket(ui, store));
+            self.funds_rect = Some(ui.scope(|ui| funds(ui, &account)).response.rect);
+            self.ticket_rect = Some(card(ui, |ui| self.ticket(ui, store)));
             holdings(ui, &account, self);
             orders(ui, &account, store);
             note(
@@ -106,8 +127,80 @@ impl AccountView {
         self.confirm(ui, store);
     }
 
+    /// The login card sits on a blank practice note in 3D (see MOTION_STORY.md, "a blank note").
+    fn blank_note(&mut self, ui: &mut Ui, store: &Store) {
+        use crate::film3d::{self as f, Camera, Face, Note, v3};
+        let now = ui.input(|input| input.time);
+        // A failed login creases the note.
+        if self.was_busy
+            && !store.busy
+            && store.user.is_none()
+            && store.notice.as_ref().is_some_and(|n| n.problem)
+        {
+            self.crease_at = Some(now);
+        }
+        self.was_busy = store.busy;
+        let height = (ui.available_width() * 0.42).clamp(150.0, 230.0);
+        let (rect, _) = ui.allocate_exact_size(
+            eframe::egui::vec2(ui.available_width(), height),
+            eframe::egui::Sense::hover(),
+        );
+        let ctx = ui.ctx().clone();
+        let tilt = f::pointer_tilt(&ctx, "login-tilt");
+        // Turns over between Log in (stone) and Create account (yellow), 260 ms.
+        let flip = ctx.animate_value_with_time(
+            Id::unique("login-flip"),
+            if self.signup { 1.0 } else { 0.0 },
+            0.26,
+        );
+        let (colors, turn) = if flip < 0.5 {
+            (f::STONE, flip)
+        } else {
+            (f::YELLOW, flip - 1.0)
+        };
+        let mut camera = Camera::new(rect);
+        camera.focal = rect.height() * 2.6;
+        camera.pos = v3(0.0, 0.0, -6.0);
+        let mut note = Note::new(v3(0.0, 0.0, 0.0), colors);
+        note.width = 3.4;
+        let crease = self.crease_at.map_or(0.0, |at| {
+            let t = (now - at) as f32;
+            if t < 0.24 {
+                (t * 80.0).sin() * 0.035 * (1.0 - t / 0.24)
+            } else {
+                0.0
+            }
+        });
+        note.yaw = std::f32::consts::PI * turn + tilt.x * 0.1;
+        note.pitch = -tilt.y * 0.1;
+        note.roll = crease;
+        let name = self.name.trim().to_string();
+        let face = Face {
+            rings: 1.0,
+            ring_spin: if store.busy { now as f32 * 2.0 } else { 0.0 },
+            words: true,
+            issued: (self.signup && !name.is_empty()).then_some((name.as_str(), 1.0)),
+            stitches: self.password.chars().count(),
+            ..Default::default()
+        };
+        f::draw_all(ui.painter(), &camera, &[(note, face, 1.0)], theme::bg());
+        // Redraw only while something moves: printing, a crease or a turn. (Settling tilt asks for its own frames.)
+        if store.busy || self.crease_at.is_some_and(|at| now - at < 0.3) || flip > 0.0 && flip < 1.0
+        {
+            ctx.request_repaint();
+        }
+        let line = if store.busy {
+            "Printing…"
+        } else {
+            "What is money? Paper, ink and a promise."
+        };
+        ui.vertical_centered(|ui| ui.label(muted(line)));
+    }
+
     fn log_in(&mut self, ui: &mut Ui, store: &mut Store) {
-        ui.add_space(24.0);
+        ui.add_space(12.0);
+        self.blank_note(ui, store);
+        ui.add_space(8.0);
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.signup, false, "Log in");
@@ -144,8 +237,9 @@ impl AccountView {
             }
             ui.add_space(6.0);
             let about = format!(
-                "Connects to {}. Windows Credential Manager keeps you logged in. New accounts require a password of at least eight characters.",
-                store.server()
+                "Connects to {}. Your login is kept in {}; your password is never saved. New accounts require a password of at least eight characters.",
+                store.server(),
+                crate::platform::session::WHERE
             );
             note(ui, &about);
         });

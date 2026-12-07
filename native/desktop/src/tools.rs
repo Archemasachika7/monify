@@ -10,12 +10,16 @@ pub const TOOLS: &[(&str, &str, &str)] = &[
     ("EVT", "Event study", "/app/terminal?tab=event"),
     ("SCRIPTS", "Scripts", "/app/scripts"),
     ("PYTHON", "Python lab", "/app/scripts/python"),
+    ("GYM", "Quant Gym", "/app/gym"),
     ("AI", "AI connections", "/app/connect"),
     ("VAULT", "Personal vault", "/app/vault"),
     ("HOME", "Full workspace", "/app"),
 ];
 
 pub fn open(server: &str, code: &str, symbol: Option<&str>) -> Result<(), String> {
+    if !crate::platform::HAS_TOOLS {
+        return Err("Workspace tools open in the Windows app or in a browser on your PC.".into());
+    }
     let (_, _, path) = TOOLS
         .iter()
         .find(|tool| tool.0 == code)
