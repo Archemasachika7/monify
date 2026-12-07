@@ -1,17 +1,29 @@
 import { motion } from 'motion/react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { fmt, fmtSigned, pct, ticker, tone } from '../../lib/money'
 import { DUR, EASE, rise, stagger } from '../../lib/motion'
 import { usePoll } from '../../lib/usePoll'
 import { LiveSpark, SymbolAvatar } from '../../components/app/Spark'
+import { KeepCard } from '../../components/app/KeepCard'
+import { ordersToFills } from '../../lib/keep'
 
 export function Holdings() {
   const { data } = usePoll(() => api.portfolio(), 15_000)
   const [cur, setCur] = useState<'INR' | 'USD'>('INR')
   const fund = data?.funds.find((f) => f.currency === cur)
   const rows = (data?.holdings ?? []).filter((h) => h.currency === cur)
+  const { data: orderList } = usePoll(() => api.orders(), 60_000)
+  const [ifSold, setIfSold] = useState(false)
+  const fills = useMemo(() => {
+    const booked = ordersToFills(orderList?.orders ?? [])
+    if (!ifSold) return booked
+    // Sell every Indian holding now at its live price, to see the charges and tax that would apply.
+    const now = Date.now()
+    return [...booked, ...(data?.holdings ?? []).filter((h) => h.currency === 'INR' && h.qty > 0)
+      .map((h) => ({ symbol: h.symbol, side: 'SELL' as const, qty: h.qty, price: h.ltp, time: now }))]
+  }, [orderList, data, ifSold])
 
   return (
     <motion.div variants={stagger(3, 0.06)} initial="hidden" animate="show" className="space-y-4">
@@ -85,6 +97,19 @@ export function Holdings() {
         {data && !rows.length && <p className="px-4 py-12 text-center text-sm text-muted">No {cur === 'INR' ? 'Indian' : 'US'} holdings yet. <Link to="/app" className="font-semibold text-accent">Find a stock</Link></p>}
         {!data && <p className="px-4 py-12 text-center text-sm text-muted">Loading holdings...</p>}
       </motion.section>
+
+      {cur === 'INR' && (
+        <motion.div variants={rise} className="space-y-2">
+          <div className="flex rounded-lg bg-sunk p-0.5 text-sm font-semibold sm:w-fit" role="group" aria-label="Which trades to count">
+            {([[false, 'Trades you closed'], [true, 'If you sold everything now']] as const).map(([v, label]) => (
+              <button key={label} aria-pressed={ifSold === v} onClick={() => setIfSold(v)} className={`min-h-10 flex-1 rounded px-3 ${ifSold === v ? 'border border-line bg-panel text-ink' : 'text-muted'}`}>{label}</button>
+            ))}
+          </div>
+          <KeepCard fills={fills}
+            intro={ifSold ? 'Your closed trades plus a sale of every holding at today’s price, after charges and tax.' : 'Profit from the trades you closed, after Indian charges and tax, by how long you held each one.'}
+            empty={ifSold ? 'No Indian trades or holdings yet.' : 'You have not sold any Indian shares yet. Try “If you sold everything now”.'} />
+        </motion.div>
+      )}
     </motion.div>
   )
 }

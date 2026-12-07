@@ -9,6 +9,7 @@ import { BAR_SIZES, finishedBars, runInTurn, sendOnce, type backtestStrategy, ty
 import { marketOf } from '../../lib/terminalMath'
 import { SymbolSearch } from '../../components/app/SymbolSearch'
 import { toast } from '../../components/app/Toast'
+import { KeepCard } from '../../components/app/KeepCard'
 
 const Editor = lazy(() => import('../../components/app/CodeEditor'))
 
@@ -325,6 +326,13 @@ export function Scripts() {
               {bt.skipped > 0 && <p className="mt-3 text-xs text-muted">{bt.skipped} {bt.skipped === 1 ? 'order was' : 'orders were'} skipped because there was not enough cash or too few shares. A live run would refuse {bt.skipped === 1 ? 'it' : 'them'} too.</p>}
               {bt.unfilled > 0 && <p className="mt-3 text-xs text-muted">The last bar created {bt.unfilled} {bt.unfilled === 1 ? 'order' : 'orders'}, but there is no next price yet.</p>}
               <p className="mt-3 text-xs text-muted">Each order trades at the next bar's opening price, with estimated costs. Live prices and costs will differ. Past results do not predict future returns.</p>
+              {bt.currency === 'INR' && closed.length > 0 && (
+                <div className="mt-4">
+                  <KeepCard heading="What you’d actually keep from this test"
+                    fills={bt.trades.map((t) => ({ symbol: bt.symbol, side: t.side, qty: t.qty, price: t.price, time: t.time * 1000 }))}
+                    intro="The same trades with real Indian charges and tax, by how long each was held. Charges here may differ from the estimate above." empty="" />
+                </div>
+              )}
             </section>
           )}
 

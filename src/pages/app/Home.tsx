@@ -12,6 +12,8 @@ import { AreaChart } from '../../components/app/AreaChart'
 import { Rosette } from '../../components/app/Rosette'
 import { LiveSpark, SymbolAvatar, symbolHash, tileColor, useIsDark } from '../../components/app/Spark'
 import { toast } from '../../components/app/Toast'
+import { KeepCard } from '../../components/app/KeepCard'
+import { ordersToFills } from '../../lib/keep'
 
 type Cur = 'INR' | 'USD'
 const BENCH: Record<Cur, { symbol: string; label: string; tz: string }> = {
@@ -74,6 +76,8 @@ export function Home() {
           bench={ix.data?.indices.find((i) => i.symbol === BENCH[cur].symbol)} />
       </motion.div>
 
+      {cur === 'INR' && <motion.div variants={rise}><WalletKeep /></motion.div>}
+
       <motion.section variants={rise} aria-labelledby="market-indices">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 id="market-indices" className="section-title">Market indices</h2>
@@ -123,6 +127,15 @@ export function Home() {
       </motion.section>
     </motion.div>
   )
+}
+
+/** The wallet's "what you'd keep" view for closed Indian trades. Holdings has the full version. */
+function WalletKeep() {
+  const { data } = usePoll(() => api.orders(), 60_000)
+  const fills = useMemo(() => ordersToFills(data?.orders ?? []), [data])
+  if (!fills.some((f) => f.side === 'SELL')) return null
+  return <KeepCard fills={fills} intro="Your booked profit on Indian trades, after the charges and tax a real account would pay."
+    empty="No closed Indian trades yet." />
 }
 
 /* ── hero ─────────────────────────────────────────────────────────────── */

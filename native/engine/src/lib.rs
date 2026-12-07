@@ -8,6 +8,7 @@
 pub mod commands;
 pub mod correlation;
 pub mod data;
+pub mod keep;
 pub mod math;
 pub mod options;
 pub mod pairs;
