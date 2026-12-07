@@ -22,8 +22,22 @@ export interface ChartForecast {
   record: Forecast['record']
 }
 
-export const cacheKey = (symbol: string, provider: string, steps: number, lastDay: string) =>
-  `${symbol}|${provider}|${steps}|${MODEL_VERSION}|${lastDay}`
+/**
+ * A short fingerprint of every date and rate in the series (FNV-1a). The source can revise a rate it already
+ * published, on the last date or an earlier one; the fingerprint changes with it, so a revised input never
+ * reuses the forecast made from the old values.
+ */
+export function seriesFingerprint(points: FxSeries['points']) {
+  let hash = 0x811c9dc5
+  for (const point of points) {
+    const text = `${point.day}=${point.close};`
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193)
+  }
+  return `${points.length}.${(hash >>> 0).toString(36)}`
+}
+
+export const cacheKey = (symbol: string, provider: string, steps: number, lastDay: string, fingerprint: string) =>
+  `${symbol}|${provider}|${steps}|${MODEL_VERSION}|${lastDay}|${fingerprint}`
 
 const results = new Map<string, Promise<ChartForecast>>()
 
@@ -32,7 +46,7 @@ export function chartForecast(series: FxSeries, horizon: Horizon, predict: () =>
   const steps = HORIZONS[horizon]
   const last = series.points[series.points.length - 1]
   if (!last) return Promise.reject(new ForecastFail('history', 'There is no USD/INR history to start from.'))
-  const key = cacheKey(series.symbol, series.provider, steps, last.day)
+  const key = cacheKey(series.symbol, series.provider, steps, last.day, seriesFingerprint(series.points))
   let job = results.get(key)
   if (!job) {
     job = (async () => {
@@ -68,9 +82,9 @@ export function clearForecastCache() { results.clear() }
 /** How long an open tab trusts its copy of the daily rates before asking the server again. */
 export const SERIES_MAX_AGE_MS = 15 * 60 * 1000
 
-/** True when two copies of the series end on the same observation, so the chart and forecast need not change. */
+/** True when two copies of the series hold the same dates and rates, so the chart and forecast need not change. */
 export const sameSeries = (a: FxSeries, b: FxSeries) =>
-  a.asOf === b.asOf && a.stale === b.stale && a.points.length === b.points.length && a.points[a.points.length - 1]?.close === b.points[b.points.length - 1]?.close
+  a.asOf === b.asOf && a.stale === b.stale && seriesFingerprint(a.points) === seriesFingerprint(b.points)
 
 /**
  * Holds the daily series for a long-lived tab. A copy older than `maxAge`, or one the server marked stale,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseRates, resetFxCache, usdInrReference } from '../server/fxReference'
-import { ForecastFail, cacheKey, chartForecast, clearForecastCache, sameSeries, seriesLoader } from '../src/lib/chartForecast'
+import { ForecastFail, cacheKey, chartForecast, clearForecastCache, sameSeries, seriesFingerprint, seriesLoader } from '../src/lib/chartForecast'
 import { daysNeeded, HORIZON, type Predict } from '../src/lib/forecast'
 import type { FxSeries } from '../src/lib/api'
 
@@ -65,7 +65,7 @@ test('chart forecast: 5 and 21 steps start from the last observation and are cac
     assert.deepEqual(r.from, s.points[s.points.length - 1])
     assert.ok(r.days[0] > r.from.day)
     assert.ok(r.days.every((d) => ![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay())))
-    assert.equal(r.key, cacheKey('INR=X', 'ecb', steps, r.from.day))
+    assert.equal(r.key, cacheKey('INR=X', 'ecb', steps, r.from.day, seriesFingerprint(s.points)))
     assert.ok(r.low && r.high && r.low.every((v, i) => v <= r.middle[i] && r.middle[i] <= r.high![i]))
   }
   await chartForecast(s, '1w', predict)
@@ -107,6 +107,38 @@ test('open tab: the daily series is fetched once, rechecked after it expires, an
   clearForecastCache()
   const r = await chartForecast(fresh, '1w', async () => drift)
   assert.equal(r.from.day, longer.asOf)
+})
+
+test('revised rates on the same date: the series counts as changed and the forecast is made again from the new value', async () => {
+  clearForecastCache()
+  const revise = (s: FxSeries, index: number, close: number): FxSeries =>
+    ({ ...s, points: s.points.map((p, i) => (i === index ? { ...p, close } : p)) })
+  const base = series(daysNeeded(5))
+  const last = base.points.length - 1
+  const original = revise(base, last, 90)
+  const revisedLast = revise(base, last, 91) // same last date, new closing rate
+  assert.equal(revisedLast.asOf, original.asOf)
+  assert.equal(sameSeries(original, revisedLast), false)
+
+  let loads = 0
+  const predict = async () => { loads++; return drift }
+  const first = await chartForecast(original, '1w', predict)
+  assert.equal(first.from.close, 90)
+  const second = await chartForecast(revisedLast, '1w', predict)
+  assert.equal(second.from.day, first.from.day)
+  assert.equal(second.from.close, 91)
+  assert.equal(second.middle[0], 91 * 1.001) // the fake model drifts from the new last value
+  assert.notEqual(second.key, first.key)
+  assert.equal(loads, 2)
+
+  // A revision to an earlier day also counts; an identical copy still reuses the cache.
+  const revisedEarlier = revise(original, last - 3, original.points[last - 3].close + 0.5)
+  assert.equal(sameSeries(original, revisedEarlier), false)
+  assert.notEqual((await chartForecast(revisedEarlier, '1w', predict)).key, first.key)
+  const copy: FxSeries = { ...original, points: original.points.map((p) => ({ ...p })) }
+  assert.equal(sameSeries(original, copy), true)
+  assert.equal(await chartForecast(copy, '1w', predict), await chartForecast(original, '1w', predict))
+  assert.equal(loads, 3)
 })
 
 test('open tab: a failed refresh keeps the old copy, marked stale, and tries again next time', async () => {
