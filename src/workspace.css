@@ -570,6 +570,22 @@
 .forecast-tip span { color: var(--muted); }
 .forecast-summary { min-height: 9.5rem; }
 @media (prefers-reduced-motion: reduce) { .forecast-future.forecast-reveal { animation: none; clip-path: none; } }
+/* India / US switch: the highlight slides, the new flag turns over. */
+.market-switch { display: flex; flex-shrink: 0; gap: .125rem; padding: .125rem; border-radius: .5rem; font-weight: 600; perspective: 400px; }
+.market-switch > button { position: relative; display: inline-flex; align-items: center; gap: .4rem; border-radius: .375rem; padding: 0 .75rem; }
+.market-switch-pill { position: absolute; inset: 0; border-radius: .375rem; }
+.market-switch-flag { position: relative; display: inline-flex; transform-style: preserve-3d; backface-visibility: hidden; }
+.market-flag { width: 1.15rem; height: auto; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / .18); }
+.market-switch > button:not(.is-on) .market-flag { filter: saturate(.35); opacity: .75; }
+.market-switch > button:not(.is-on):hover .market-flag { filter: none; opacity: 1; }
+.market-switch-note { background: color-mix(in srgb, var(--note-ink) 10%, transparent); font-size: .75rem; }
+.market-switch-note > button { min-height: 2rem; color: var(--note-ink); }
+.market-switch-note > button.is-on { color: var(--note); }
+.market-switch-note .market-switch-pill { background: var(--note-ink); }
+.market-switch-panel { background: var(--sunk); font-size: .875rem; }
+.market-switch-panel > button { min-height: 2.5rem; padding: 0 1rem; color: var(--muted); }
+.market-switch-panel > button.is-on { color: var(--ink); }
+.market-switch-panel .market-switch-pill { border: 1px solid var(--line); background: var(--panel); }
 /* The floating Forecast button on stock pages: bottom right, above the phone tab bar. */
 .forecast-dock { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 4.75rem); z-index: 28; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; }
 .forecast-dock > * { pointer-events: auto; }

@@ -13,6 +13,7 @@ import { Rosette } from '../../components/app/Rosette'
 import { LiveSpark, SymbolAvatar, symbolHash, tileColor, useIsDark } from '../../components/app/Spark'
 import { toast } from '../../components/app/Toast'
 import { KeepCard } from '../../components/app/KeepCard'
+import { MarketSwitch } from '../../components/app/MarketSwitch'
 import { ordersToFills } from '../../lib/keep'
 
 type Cur = 'INR' | 'USD'
@@ -185,7 +186,7 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
           <Rosette className="account-note-rosette" />
           <div className="relative flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold text-note-soft">Account value</p>
-            <NoteTabs id="hero-cur" label="Market" value={cur} onChange={setCur} options={[['INR', 'India ₹'], ['USD', 'US $']] as const} />
+            <MarketSwitch id="hero-cur" variant="note" money value={cur} onChange={setCur} />
           </div>
 
           {!f ? (

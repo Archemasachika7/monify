@@ -3,10 +3,11 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { fmt, fmtSigned, pct, ticker, tone } from '../../lib/money'
-import { DUR, EASE, rise, stagger } from '../../lib/motion'
+import { rise, stagger } from '../../lib/motion'
 import { usePoll } from '../../lib/usePoll'
 import { LiveSpark, SymbolAvatar } from '../../components/app/Spark'
 import { KeepCard } from '../../components/app/KeepCard'
+import { MarketSwitch } from '../../components/app/MarketSwitch'
 import { ordersToFills } from '../../lib/keep'
 
 export function Holdings() {
@@ -33,14 +34,7 @@ export function Holdings() {
           <p className="text-sm text-muted">Delivery holdings in your demo account, valued at live prices.</p>
           <Link to={`/app/terminal?tab=risk&currency=${cur}`} className="mt-1 inline-block text-sm font-semibold text-accent hover:underline">Analyze portfolio risk</Link>
         </div>
-        <div className="flex rounded-lg bg-sunk p-0.5 text-sm font-semibold">
-          {(['INR', 'USD'] as const).map((c) => (
-            <button key={c} aria-pressed={cur === c} onClick={() => setCur(c)} className={`relative min-h-10 rounded px-4 ${cur === c ? 'text-ink' : 'text-muted'}`}>
-              {cur === c && <motion.span layoutId="hcur" className="absolute inset-0 rounded-md border border-line bg-panel" transition={{ duration: DUR.standard, ease: EASE }} />}
-              <span className="relative">{c === 'INR' ? 'India' : 'US'}</span>
-            </button>
-          ))}
-        </div>
+        <MarketSwitch id="hcur" value={cur} onChange={setCur} />
       </motion.div>
 
       {fund && (
