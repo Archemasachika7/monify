@@ -59,7 +59,7 @@ export function LandingFilm() {
           A gardener holds up a giant coin marked with a question mark. The words say “What is money?” The gardener plants the coin and waters it.
           A tree grows with the words “It never grows on trees.” One leaf has a coin on the front, but its back is blank.
           The gardener shakes the tree, and its leaves blow away. The words say “Not mine.” Then one blank leaf flies forward with the words “Not yours, at least.”
-          The leaf becomes a page of candlesticks. The gardener stands on the last one, beside the words “So try here.” and the Monify logo.
+          The leaf becomes a page of candlesticks. The gardener stands on the last one, beside the words “So try here.” and the KellyOS logo.
         </p>
       </div>
     </section>

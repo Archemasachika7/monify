@@ -345,14 +345,13 @@ function logo({ ctx }: Stage, x: number, y: number, size: number) {
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.strokeStyle = PAPER
+  // The KellyOS "K": a lime candle as the upright and two price lines as the arms (public/favicon.svg).
   ctx.lineWidth = 2.5
-  ctx.stroke(new Path2D('M18 17v33m28-37v34'))
-  ctx.lineWidth = 5
-  ctx.stroke(new Path2D('M18 24 31 37 46 21'))
+  ctx.stroke(new Path2D('M19 11v42'))
   ctx.fillStyle = LIME
-  ctx.fill(box(14, 23, 8, 21, 1.5))
-  ctx.fillStyle = PAPER
-  ctx.fill(box(42, 18, 8, 23, 1.5))
+  ctx.fill(box(14, 17, 10, 30, 1.5))
+  ctx.lineWidth = 5
+  ctx.stroke(new Path2D('M26 33 47 14M30 30 48 50'))
   ctx.restore()
 }
 
@@ -576,7 +575,7 @@ function practice(stage: Stage) {
   }
 }
 
-function draw(ctx: Ctx, W: number, H: number, frame: number) {
+export function draw(ctx: Ctx, W: number, H: number, frame: number) {
   const t = frame / FPS
   const tall = H > W
   const U = tall ? W / 9 : H / 9
