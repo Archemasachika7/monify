@@ -82,6 +82,8 @@ export PATH="$HOME/.cargo/bin:$(echo "$PATH" | tr ':' '\n' | grep -viE '^/c/MinG
 - **Logo.dev:** the owner must replace the secret key.
 - **Design:** the Hallmark design review findings were noted, and the owner chose not to fix them yet.
 - **Vault:** the Sepolia question is still open.
+- **Launch (7 December 2026):** read `LAUNCH-PLAN.md` first. It lists what only the owner can do (name, hosting, forecast keys, broker data permission, legal check). Still to build: the consent step at sign-up with `/terms` and `/privacy` pages; placing orders from the Desk command line; a wallet deposit animation; email verification and "forgot password"; switching the Content-Security-Policy from report-only to enforced.
+- **Native reduced motion:** done in the working copy but not committed, because the same files hold other unfinished native work. Windows reads its "Animation effects" setting, Android reads "Remove animations", and `MONIFY_REDUCED_MOTION=1` forces it. Files: `native/desktop/src/platform.rs`, `app.rs`, `lib.rs`, `promises.rs` (new third-promise wording), `native/android/src/lib.rs`.
 
 ## How to finish a task
 
