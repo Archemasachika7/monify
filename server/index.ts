@@ -17,6 +17,7 @@ import { nseEnabled, nseOverview, nseSecurity, nseSymbol } from './nseMcp'
 import { INDICES, chart, normSymbol, quote, quotes, search } from './market'
 import { OrderConflict, TradeError, cancelOrder, matchOpen, placeOrder, portfolio, resetDemo, setupDemo } from './trading'
 import { authorizesCron, clientAddress, loginLimiter } from './requestGuards'
+import { ForecastError, forecastConfig, hostedForecast } from './forecastApi'
 
 type Env = { Variables: { user: User } }
 export const app = new Hono<Env>()
@@ -237,6 +238,21 @@ authed.post('/scripts', async (c) => {
 authed.delete('/scripts/:id', async (c) => {
   await db('DELETE FROM scripts WHERE id=$1 AND user_id=$2', [Number(c.req.param('id')), c.get('user').id])
   return c.json({ ok: true })
+})
+
+// Simulated forecast through a hosted model. Off unless MONIFY_FORECAST_URL and MONIFY_FORECAST_KEY are set.
+const limitForecast = loginLimiter(4096, 30, 60 * 60_000)
+authed.get('/forecast', (c) => c.json({ setup: forecastConfig() !== null, model: forecastConfig()?.model ?? null }))
+authed.post('/forecast', async (c) => {
+  const wait = limitForecast(`user:${c.get('user').id}`)
+  if (wait) { c.header('Retry-After', String(wait)); return bad(c, 'Too many forecasts. Try again later.', 429) }
+  const b = await body(c)
+  try {
+    return c.json(await hostedForecast(normSymbol(String(b.symbol ?? '')), String(b.horizon ?? ''), async (s) => (await chart(s, '1Y')).bars))
+  } catch (e) {
+    if (e instanceof ForecastError) return c.json({ error: e.message, setup: e.status !== 503 }, e.status)
+    return c.json({ error: 'Prices for this stock are not available right now.', setup: true }, 502)
+  }
 })
 
 app.route('/api', authed)

@@ -10,6 +10,7 @@ import { marketOf } from '../../lib/terminalMath'
 import { SymbolSearch } from '../../components/app/SymbolSearch'
 import { toast } from '../../components/app/Toast'
 import { KeepCard } from '../../components/app/KeepCard'
+import { ForecastButton } from '../../components/app/ForecastButton'
 
 const Editor = lazy(() => import('../../components/app/CodeEditor'))
 
@@ -333,6 +334,7 @@ export function Scripts() {
                     intro="The same trades with real Indian charges and tax, by how long each was held. Charges here may differ from the estimate above." empty="" />
                 </div>
               )}
+              <div className="mt-4"><ForecastButton symbol={bt.symbol} currency={bt.currency} /></div>
             </section>
           )}
 

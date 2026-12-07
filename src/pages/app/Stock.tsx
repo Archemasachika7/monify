@@ -8,6 +8,7 @@ import { DUR, EASE, rise, stagger } from '../../lib/motion'
 import { usePoll } from '../../lib/usePoll'
 import { LiveChart, type PriceLine } from '../../components/app/LiveChart'
 import { OrderPad } from '../../components/app/OrderPad'
+import { ForecastButton } from '../../components/app/ForecastButton'
 import { RangeBar } from '../../components/RangeBar'
 import { toast } from '../../components/app/Toast'
 import { SymbolAvatar } from '../../components/app/Spark'
@@ -120,6 +121,8 @@ export function Stock() {
             </div>
           </div>
         </motion.section>
+
+        {quote && <motion.div variants={rise}><ForecastButton symbol={symbol} currency={quote.currency} /></motion.div>}
 
         {quote && (
           <motion.section variants={rise} className="space-y-5 card p-4">
