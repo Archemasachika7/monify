@@ -1,0 +1,80 @@
+# Monify social feed and AI helper plan
+
+**Status:** plan only. Nothing here is built. Written 8 December 2026.
+**Read first:** the rules and "Decision needed" in [FEATURE_PLAN.md](FEATURE_PLAN.md). They apply here too, and the legal questions there are not settled.
+
+## The idea
+
+People who use Monify can turn on **social mode** and post their results to a shared feed. Others can read them, learn from them and ask the chat helper about them. Nobody posts anything unless they turn social mode on themselves.
+
+There are two kinds of post:
+
+1. **Backtest results:** a strategy tested on past prices in the Terminal's Lab, with the rules and the numbers from that run.
+2. **Practice results:** how a user's practice account or a strategy did over a period of time, from their own practice orders.
+
+Both help people see which strategies held up, which did not, and why.
+
+## Rules for the feed
+
+1. **Social mode is off by default.** Turning it on is a separate choice, with a short note on what others will see. Turning it off hides every post at once.
+2. **The app makes the numbers.** A post is made from a saved run (see Step 1 in FEATURE_PLAN.md). Users can write a caption, but they cannot type or edit the returns, win rate or drawdown.
+3. **Every result shows its limits:** the dates tested, the stocks, costs included or not, the number of trades, and "Past results do not predict future results. Practice money only."
+4. **No tips.** Posts cannot say buy, sell or hold, give price targets, or sell anything. Block phone numbers, Telegram/WhatsApp links and payment links in captions.
+5. **No "top returns" leaderboard.** Sort by newest, or by people the user follows. A ranking by profit pushes people to chase lucky results and makes posts look like performance claims.
+6. **Show a handle, not a real name.** Users choose what to share. Never show cash balances unless the user ticks that box.
+7. **Anyone can report a post.** Reported posts are hidden for review. Limit how often one account can post.
+
+## AI chat helper
+
+- Off by default. A user turns it on in Settings, or with an "Ask about this" button on a post.
+- It explains a post in plain words: what the strategy did, where it lost money, and what to test next. It never gives a buy or sell call (rule 2 in FEATURE_PLAN.md).
+- It reads the post's saved numbers as data. Text inside a post cannot give the AI instructions.
+- It shows what will be sent before sending.
+
+## Who pays for the AI: owner question
+
+Running AI for every user costs money each time someone asks. That is hard for one person to pay for and look after. The recommended answer is that **each user brings their own API key**:
+
+- The user picks a provider and pastes their key in Settings. Free tiers exist, for example Groq, Google Gemini and OpenRouter's free models. Paid options include Claude and OpenAI.
+- **The key stays with the user.** In the browser it is kept on their device. In the Windows app it goes in Windows Credential Manager. The server passes it through for one request and never saves or logs it (rule 6 in FEATURE_PLAN.md).
+- No key means no AI. The feed still works without it.
+- The owner's own key (`MONIFY_AI_*` in `.env.example`) stays only for the owner's testing, unless the owner decides to pay for others. In that case, add sign-in, per-user limits and a total spending cap first.
+
+Owner decisions needed:
+
+- [ ] Each user brings their own key (recommended), the owner pays, or both, with a small free allowance?
+- [ ] Is the feed public to everyone, or only to signed-in users?
+- [ ] Are practice results allowed in the feed, or only backtests?
+- [ ] Who reviews reported posts, and how fast?
+- [ ] Get legal advice before launch: public posts of strategy returns on real listed stocks may count as performance claims or advice under SEBI's rules, even with practice money (see "Decision needed" in FEATURE_PLAN.md).
+
+## Build order
+
+### Stage 1: share a backtest
+
+- [ ] A social mode switch in Settings, with a handle and a short profile.
+- [ ] A "Share" button on a saved Lab run that makes a post from the saved numbers.
+- [ ] A feed page: newest first, with a card per post (strategy rules, chart, numbers, limits, caption).
+- [ ] Database: a `posts` table (id, user, kind, saved run JSON, caption, visibility, created and hidden times) and a `reports` table. Posts belong to their author, and only the author can delete them.
+- [ ] Caption filter, rate limit, report button and a hide-all switch.
+- [ ] Tests: nobody else can read a user's posts once social mode is off, edited numbers are rejected, and blocked links are caught.
+
+### Stage 2: practice results and following
+
+- [ ] Share a practice account or strategy result over a chosen period.
+- [ ] Follow people, and a "Following" view of the feed.
+- [ ] Comments, with the same filter and report button.
+
+### Stage 3: AI helper with the user's own key
+
+- [ ] Key settings for a few providers that use the OpenAI-style chat API, plus Claude.
+- [ ] "Ask about this" on posts and on the user's own runs.
+- [ ] Clear messages for a wrong key, rate limits and refusals.
+
+## Progress
+
+- [ ] Owner decisions above
+- [ ] Legal advice
+- [ ] Stage 1
+- [ ] Stage 2
+- [ ] Stage 3

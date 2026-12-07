@@ -5,6 +5,8 @@
 
 This plan covers AI reports, a terminal app, SSH access, and Windows and mobile apps. Claude and ChatGPT both work in this folder, so read this file before starting a step and update the checklist when you finish one. [chatgpt.md](chatgpt.md) has the next tasks in order, the skills to load and how to test each task.
 
+The social feed for sharing backtest and practice results, and the AI helper that runs on each user's own API key, are planned in [SOCIAL_PLAN.md](SOCIAL_PLAN.md).
+
 The short roadmap in section 6 of `prompt.md` still covers broader ideas, such as crypto, a real broker connection and IPO data. For the AI assistant, follow this file.
 
 ## Rules for every step
@@ -274,6 +276,7 @@ If `monify` is installed on a computer, it also works when the user connects to 
 - [ ] Step 6
 - [ ] Step 7
 - [ ] **Private trade storage:** the plan is written. It needs an owner decision
+- [ ] **Social feed and own-key AI helper:** the plan is in [SOCIAL_PLAN.md](SOCIAL_PLAN.md). It needs owner decisions and legal advice
 
 ## Sources
 
