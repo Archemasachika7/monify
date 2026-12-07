@@ -29,6 +29,7 @@ const Terminal = lazy(() => import('./pages/app/Terminal').then((m) => ({ defaul
 const Desk = lazy(() => import('./pages/app/Desk').then((m) => ({ default: m.Desk })))
 const Connect = lazy(() => import('./pages/app/Connect').then((m) => ({ default: m.Connect })))
 const Vault = lazy(() => import('./pages/app/Vault').then((m) => ({ default: m.Vault })))
+const Profile = lazy(() => import('./pages/app/Profile').then((m) => ({ default: m.Profile })))
 
 // Apply the saved theme before React paints.
 try { document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light' } catch { /* ignore */ }
@@ -72,6 +73,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="desk" element={<Desk />} />
                 <Route path="connect" element={<Connect />} />
                 <Route path="vault" element={<Vault />} />
+                <Route path="profile" element={<Profile />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
               <Route path="/dashboard" element={<RequireAuth />}>

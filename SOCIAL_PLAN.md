@@ -31,7 +31,7 @@ Today an account is only an email, a name and a password, with nothing to change
 - **Profile picture:** upload a photo, crop it to a square and shrink it in the browser before upload (for example 256 × 256 pixels, under 200 KB). Accept JPEG, PNG and WebP only, and remove the photo's hidden details, such as location, when re-saving it. Keep the image on the app's own server (see "Hosting"). Show initials when there is no picture.
 - **Handle and short bio** for the feed, separate from the real name. Handles are unique, and the bio uses the same filter as captions.
 - **Change password:** ask for the current password, then the new one twice. Sign the user out on every other device afterwards.
-- **Change email:** confirm by a link sent to the new address.
+- **Change email:** built with the password as the check. Add a confirmation link to the new address once the app can send email.
 - **Privacy:** choose what the feed shows (handle only, picture, bio). Turning social mode off hides the profile too.
 - **Delete account:** removes posts, picture and practice data, after typing the email to confirm.
 - If sign-in moves to Supabase Auth (see "Hosting"), password and email changes go through Supabase instead of the app's own login code.
@@ -65,7 +65,7 @@ Owner decisions needed:
 
 ### Stage 1: share a backtest
 
-- [ ] Profile page: handle, bio, picture upload, change password and email, delete account.
+- [x] Profile page (`/app/profile`, `server/profile.ts`): handle, bio, picture upload, change password and email, delete account. Email changes ask for the password; a confirmation link needs an email service, which the app does not have yet.
 - [ ] A social mode switch in Settings, with a handle and a short profile.
 - [ ] A "Share" button on a saved Lab run that makes a post from the saved numbers.
 - [ ] A feed page: newest first, with a card per post (strategy rules, chart, numbers, limits, caption).

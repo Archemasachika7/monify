@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { Archive } from 'lucide-react'
+import { UserRound, Archive } from 'lucide-react'
 import { BookOpen, Briefcase, ChartLine, Code2, Dumbbell, Ellipsis, FileSearch, LayoutGrid, ListOrdered, LogOut, Plug, Moon, RotateCcw, Rocket, SquareTerminal, Sun, Table2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { Brand } from '../Brand'
 import { IndexTicker } from '../IndexTicker'
 import { SymbolSearch } from './SymbolSearch'
 import { toast } from './Toast'
+import { UserAvatar } from './UserAvatar'
 
 const NAV = [
   { to: '/app', label: 'Dashboard', icon: LayoutGrid },
@@ -156,19 +157,22 @@ function TopBar() {
         <div className="min-w-0 max-w-xl flex-1"><SymbolSearch inputId="market-search" /></div>
         <p className="ml-auto hidden text-sm text-muted md:block">Practice account</p>
         <div className="relative ml-auto md:ml-0" ref={ref}>
-          <button onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label="Account menu"
-            className="grid size-11 place-items-center rounded-full border border-note-line bg-note text-sm font-semibold text-note-ink transition-colors hover:border-note-ink">
-            {user?.name?.[0]?.toUpperCase() ?? 'U'}
+          <button onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label="Account menu" className="rounded-full transition-transform hover:scale-105">
+            <UserAvatar user={user} size={44} />
           </button>
           <AnimatePresence>
             {menu && (
               <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: DUR.quick }}
                 className="absolute right-0 top-11 mt-1.5 w-64 overflow-hidden rounded-lg border border-line bg-panel py-1 shadow-[0_10px_30px_rgba(20,25,18,0.18)]">
-                <div className="border-b border-line px-4 py-3">
+                <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+                  <UserAvatar user={user} size={40} />
+                  <div className="min-w-0">
                   <p className="text-sm font-semibold">{user?.name}</p>
                   <p className="truncate text-xs text-muted">{user?.email}</p>
-                  <p className="mt-2 text-xs text-muted">Practice account</p>
+                  <p className="mt-1 text-xs text-muted">{user?.handle ? `@${user.handle} · ` : ''}Practice account</p>
+                  </div>
                 </div>
+                <MenuBtn icon={UserRound} onClick={() => { setMenu(false); navigate('/app/profile') }}>Profile</MenuBtn>
                 <MenuBtn icon={theme === 'dark' ? Sun : Moon} onClick={flip}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</MenuBtn>
                 <MenuBtn icon={Plug} onClick={() => { setMenu(false); navigate('/app/connect') }}>Connect AI</MenuBtn>
                 <MenuBtn icon={Archive} onClick={() => { setMenu(false); navigate('/app/vault') }}>Personal vault</MenuBtn>

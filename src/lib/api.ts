@@ -11,7 +11,7 @@ export interface Quote {
 /** Daily USD/INR reference rates (server/fxReference.ts). */
 export interface FxSeries { symbol: 'INR=X'; unit: string; source: string; provider: string; asOf: string; fetchedAt: number; stale: boolean; points: { day: string; close: number }[] }
 export interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number }
-export interface User { id: number; email: string; name: string; created_at: string }
+export interface User { id: number; email: string; name: string; created_at: string; handle: string | null; avatar_at: string | null }
 export interface Fund { currency: string; cash: number; startCash: number; invested: number; current: number; netWorth: number; totalPnl: number; realizedPnl: number; dayChange: number }
 export interface Holding { symbol: string; name: string; currency: string; qty: number; avg_price: number; ltp: number; invested: number; current: number; pnl: number; pnlPct: number; dayChange: number; dayChangePct: number }
 export interface Portfolio { funds: Fund[]; holdings: Holding[] }
@@ -53,6 +53,8 @@ export interface Headline { title: string; source: string; at: string; url: stri
 export interface NewsReply { symbol: string; provider: string; items: Headline[]; note?: string }
 export interface AssistantReply { answer: string; footer: string; model: string }
 export interface ApiToken { id: number; name: string; hint: string; scopes: TokenScope[]; created_at: string; expires_at: string; last_used_at: string | null }
+
+export interface Profile { name: string; email: string; handle: string | null; bio: string | null; avatar_at: string | null; created_at: string }
 
 export class ApiError extends Error {
   status: number
@@ -102,4 +104,14 @@ export const api = {
   scripts: () => req<{ scripts: Script[] }>('/scripts'),
   saveScript: (b: Partial<Script>) => req<{ script: Script }>('/scripts', { method: 'POST', json: b }),
   deleteScript: (id: number) => req(`/scripts/${id}`, { method: 'DELETE' }),
+  profile: () => req<{ profile: Profile }>('/profile'),
+  saveProfile: (b: { name: string; handle: string; bio: string }) => req<{ profile: Profile }>('/profile', { method: 'PATCH', json: b }),
+  uploadAvatar: (picture: Blob) => req<{ profile: Profile }>('/profile/avatar', { method: 'PUT', body: picture }),
+  removeAvatar: () => req<{ profile: Profile }>('/profile/avatar', { method: 'DELETE' }),
+  changePassword: (b: { current: string; next: string }) => req<{ ok: true; signedOut: number }>('/profile/password', { method: 'POST', json: b }),
+  changeEmail: (b: { email: string; password: string }) => req<{ profile: Profile }>('/profile/email', { method: 'POST', json: b }),
+  deleteAccount: (b: { email: string; password: string }) => req<{ ok: true }>('/profile', { method: 'DELETE', json: b }),
 }
+
+/** The address of the signed-in user's picture. The upload time in it makes a new picture show at once. */
+export const avatarUrl = (u: { avatar_at: string | null }) => u.avatar_at ? `/api/profile/avatar?v=${encodeURIComponent(u.avatar_at)}` : null

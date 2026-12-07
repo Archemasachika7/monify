@@ -137,6 +137,13 @@ async function migrate() {
       mime TEXT,
       image TEXT,
       checked_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    // Profile: a public handle and bio for the planned feed, and a small picture. See profile.ts.
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS handle TEXT`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar BYTEA`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_type TEXT`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_at TIMESTAMPTZ`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS users_handle ON users (lower(handle)) WHERE handle IS NOT NULL`,
   ]
   for (const s of stmts) await q(s)
   await migrateSessionTokens()

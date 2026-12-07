@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { db, dbKind, initDb } from './db'
 import { vault } from './vault'
+import { profile } from './profile'
 import { currentUser, endSession, hashPassword, startSession, validEmail, verifyPassword, type User } from './auth'
 import { listDownloads, readDownload } from './downloads'
 import { companyLogo } from './logos'
@@ -138,6 +139,7 @@ authed.use('*', async (c, next) => {
 })
 
 authed.route('/vault', vault)
+authed.route('/profile', profile)
 authed.get('/portfolio', async (c) => c.json(await portfolio(c.get('user').id)))
 authed.get('/logo/:symbol', async (c) => {
   const { logo, settled } = await companyLogo(normSymbol(c.req.param('symbol')))
