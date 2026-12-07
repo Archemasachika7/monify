@@ -1,4 +1,4 @@
-//! A tiny 3D stage for Monify's films: practice notes placed in space and drawn in perspective with
+//! A tiny 3D stage for KellyOS's films: practice notes placed in space and drawn in perspective with
 //! egui's painter. No 3D library and no textures: a note is a projected rectangle with an inked border,
 //! a rosette of rings and a few words. Depth fades toward the background colour, our "focus" (no blur).
 //! Story and rules: `native/MOTION_STORY.md`.
@@ -7,7 +7,7 @@ use eframe::egui::{
     vec2,
 };
 
-/// Note colours: (paper, ink). Named after the rupee-note family, with Monify's own shades.
+/// Note colours: (paper, ink). Named after the rupee-note family, with KellyOS's own shades.
 pub const STONE: (Color32, Color32) = (
     Color32::from_rgb(0xcf, 0xcd, 0xbd),
     Color32::from_rgb(0x20, 0x25, 0x1f),
@@ -166,7 +166,7 @@ pub struct Face<'a> {
     pub rings: f32,
     /// Turns the rings, for "being printed".
     pub ring_spin: f32,
-    /// Show the ₹ sign and the MONIFY and PRACTICE MONEY words.
+    /// Show the ₹ sign and the KELLYOS and PRACTICE MONEY words.
     pub words: bool,
     /// A big word inked across the note, with 0 to 1 of its letters drawn (for example "PRACTICE").
     pub stamp_word: Option<(&'a str, f32)>,
@@ -334,7 +334,7 @@ pub fn draw_note(
         );
         text(
             painter,
-            "MONIFY",
+            "KELLYOS",
             -hw + inset * 1.6,
             hh - inset * 1.4,
             note.height() * 0.11,

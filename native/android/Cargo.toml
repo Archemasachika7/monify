@@ -1,7 +1,7 @@
 [package]
 name = "monify-android"
 version = "0.1.0"
-description = "Monify for Android: the same native Rust app as Windows, in a NativeActivity"
+description = "KellyOS for Android: the same native Rust app as Windows, in a NativeActivity"
 edition = "2024"
 rust-version = "1.92"
 publish = false

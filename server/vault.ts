@@ -26,7 +26,7 @@ vault.get('/snapshot', async (c) => {
 vault.post('/', bodyLimit({ maxSize: MAX_ARCHIVE }), async (c) => {
   if (c.req.header('content-type') !== 'application/octet-stream') return c.json({ error: 'Expected an encrypted archive.' }, 415)
   const payload = Buffer.from(await c.req.arrayBuffer())
-  if (!isArchive(payload)) return c.json({ error: 'Invalid Monify archive.' }, 400)
+  if (!isArchive(payload)) return c.json({ error: 'Invalid KellyOS archive.' }, 400)
   const digest = createHash('sha256').update(payload).digest('hex')
   const owner = c.get('user').id
   const fits = await dbTransaction(async (query) => {

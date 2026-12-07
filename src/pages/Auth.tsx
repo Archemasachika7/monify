@@ -93,7 +93,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
 
   return (
     <main id="main-content" tabIndex={-1} className="auth-page" data-mode={mode}>
-      <section className="auth-stage" aria-label="About Monify">
+      <section className="auth-stage" aria-label="About KellyOS">
         <div>
           <div className="auth-line">
           <AnimatePresence mode="wait" initial={false}>

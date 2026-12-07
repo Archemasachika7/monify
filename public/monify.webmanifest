@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Monify",
-  "short_name": "Monify",
+  "name": "KellyOS",
+  "short_name": "KellyOS",
   "description": "Paper trading and quantitative practice",
   "start_url": "/app",
   "scope": "/",

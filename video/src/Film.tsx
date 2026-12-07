@@ -340,7 +340,7 @@ function Ending({ layout }: { layout: Layout }) {
           <Rise from={from + 16} to={to - 2}>Just practice</Rise>
         </div>
         <div style={{ marginTop: 56, fontFamily: TEXT, fontWeight: 600, fontSize: layout.note + 4, color: MIST }}>
-          <Rise from={from + 20} to={to - 2}>Monify</Rise>
+          <Rise from={from + 20} to={to - 2}>KellyOS</Rise>
         </div>
       </div>
     </>

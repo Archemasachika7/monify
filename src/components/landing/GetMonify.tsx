@@ -92,16 +92,16 @@ export function GetMonify({ signedIn }: { signedIn: boolean }) {
       ),
     }
   }
-  const windows = app('windows', '.exe', 'It opens Monify running on the same PC. Windows may warn that it is not signed.')
-  const android = app('android', '.apk', 'It connects by USB to Monify on your PC. It has not been tested on a phone yet.')
-  const mac = app('mac', '.dmg', 'It opens Monify running on the same Mac.')
+  const windows = app('windows', '.exe', 'It opens KellyOS running on the same PC. Windows may warn that it is not signed.')
+  const android = app('android', '.apk', 'It connects by USB to KellyOS on your PC. It has not been tested on a phone yet.')
+  const mac = app('mac', '.dmg', 'It opens KellyOS running on the same Mac.')
   const on = setup?.mcp === 'read' || setup?.mcp === 'paper'
 
   return (
     <>
       <section id="get" className="scroll-mt-20 border-b border-line py-14 sm:py-20">
-        <h2 className="landing-heading">Use Monify in your browser, or install it</h2>
-        <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">Choose the version for your device. Every version needs a connection to a Monify server.</p>
+        <h2 className="landing-heading">Use KellyOS in your browser, or install it</h2>
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">Choose the version for your device. Every version needs a connection to a KellyOS server.</p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
           <Card icon={Globe} title="Web" text="Nothing to download. Works in any modern browser." className="sm:col-span-2" here={device === 'other'}
             note="In Chrome or Edge, you can also install it from the browser menu.">
@@ -121,9 +121,9 @@ export function GetMonify({ signedIn }: { signedIn: boolean }) {
       </section>
 
       <section id="connect" className="scroll-mt-20 border-b border-line py-14 sm:py-20">
-        <h2 className="landing-heading">Connect Monify to your AI</h2>
+        <h2 className="landing-heading">Connect KellyOS to your AI</h2>
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-          Use MCP, the Claude plugin, or your terminal. {setup?.mcp === 'paper' && 'You can allow demo orders, which use virtual money. '}Monify cannot place real trades.
+          Use MCP, the Claude plugin, or your terminal. {setup?.mcp === 'paper' && 'You can allow demo orders, which use virtual money. '}KellyOS cannot place real trades.
         </p>
         {setup && !on && (
           <p role="status" className="mt-5 max-w-2xl rounded-md bg-warn-soft px-4 py-3 text-sm">
@@ -137,11 +137,11 @@ export function GetMonify({ signedIn }: { signedIn: boolean }) {
             </button>
             <button type="button" onClick={() => openGuide('claude')} className={`${quiet} !mt-0`}>Show setup steps</button>
           </Card>
-          <Card icon={Puzzle} title="Claude plugin" text="Adds Monify's tools and safety rules to Claude Code." note="Unzip it, then follow the setup steps.">
+          <Card icon={Puzzle} title="Claude plugin" text="Adds KellyOS's tools and safety rules to Claude Code." note="Unzip it, then follow the setup steps.">
             <a href="/cli/monify-claude-plugin.zip" download className={quiet}><Download size={16} aria-hidden /> Download .zip</a>
             <button type="button" onClick={() => openGuide('plugin')} className={`${quiet} !mt-0`}>Show setup steps</button>
           </Card>
-          <Card icon={SquareTerminal} title="Terminal and SSH" text="Use Monify on your computer, or on a server over SSH." note="Needs Node.js 20 or newer.">
+          <Card icon={SquareTerminal} title="Terminal and SSH" text="Use KellyOS on your computer, or on a server over SSH." note="Needs Node.js 20 or newer.">
             <a href="/cli/monify.mjs" download className={quiet}><Download size={16} aria-hidden /> Download command</a>
             <button type="button" onClick={() => openGuide('terminal')} className={`${quiet} !mt-0`}>Show setup steps</button>
           </Card>

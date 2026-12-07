@@ -1,6 +1,6 @@
-# Monify native apps
+# KellyOS native apps
 
-- `engine`: Monify's calculations, Desk commands and trading-day rules in Rust. It uses no outside libraries, so every native app can share it.
+- `engine`: KellyOS's calculations, Desk commands and trading-day rules in Rust. It uses no outside libraries, so every native app can share it.
 - `desktop`: the app itself, as a library plus the Windows program. Its screens are drawn in Rust with `egui` and the graphics card, with no web view.
 - `android`: starts the same app on Android in a NativeActivity. No Java code and no web view.
 
@@ -8,14 +8,14 @@ The Windows app is **for the owner's own testing only**. It is not signed. Do no
 
 ## Run it
 
-1. Start Monify on your PC. Follow "Start Monify on your PC" in [apps/README.md](../apps/README.md).
+1. Start KellyOS on your PC. Follow "Start KellyOS on your PC" in [apps/README.md](../apps/README.md).
 2. Open `native/target/release/monify.exe`. If it is missing, build it first.
 
 The Desk works without logging in. Log in on the Account page to see your portfolio, watchlist and demo orders. Press F1 for the commands and keys.
 
 ## What it has
 
-- **Desk:** GP, VOL, DIST, MC, PAIR, CORR and OV, in 1, 2 or 4 panes. The layout is saved in `%APPDATA%\Monify\native-desk.json`.
+- **Desk:** GP, VOL, DIST, MC, PAIR, CORR and OV, in 1, 2 or 4 panes. The layout is saved in `%APPDATA%\KellyOS\native-desk.json`.
 - **Account:** create an account, sign in, edit the watchlist, review balances and holdings, and confirm demo orders.
 - **Tools:** the research terminal, scripts, Python lab, AI connections and personal vault open in dedicated Microsoft Edge windows using the local server. Sign in there once. MON, MAP and DES require the optional NSE feed.
 
@@ -38,7 +38,7 @@ Test one directly with the `test-hooks` feature and `MONIFY_TEST_FILM=journey` (
 
 The Android app is the same Rust code. On a phone it shows one pane at a time (P1 to P4 switch panes), hides the market list behind **Markets**, and asks Android for the on-screen keyboard when a text field is in use. Workspace tools (screener, scripts, vault) are Windows-only. The login session is kept in a file in the app's private storage; the password is never saved.
 
-It connects only to `127.0.0.1:8793`. Start Monify on your PC, connect the phone over USB, and run `adb reverse tcp:8793 tcp:8793`.
+It connects only to `127.0.0.1:8793`. Start KellyOS on your PC, connect the phone over USB, and run `adb reverse tcp:8793 tcp:8793`.
 
 Build it in Git Bash from `native/`:
 
@@ -46,12 +46,12 @@ Build it in Git Bash from `native/`:
 android/build-apk.sh quick     # or: release
 ```
 
-This needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`, the Android NDK (r30, in `Sdk/ndk/30.0.16248370`), and SDK build-tools 36 and platform 36. It uses Android's own tools (aapt2, zipalign, apksigner) and no Gradle, and writes `target/apk/<profile>/Monify-native.apk` with ARM64 and x86-64 libraries. It is signed with the standard Android debug key, so it is for the owner's own testing only.
+This needs the Rust targets `aarch64-linux-android` and `x86_64-linux-android`, the Android NDK (r30, in `Sdk/ndk/30.0.16248370`), and SDK build-tools 36 and platform 36. It uses Android's own tools (aapt2, zipalign, apksigner) and no Gradle, and writes `target/apk/<profile>/KellyOS-native.apk` with ARM64 and x86-64 libraries. It is signed with the standard Android debug key, so it is for the owner's own testing only.
 
 ## Safety
 
 - It connects only to `127.0.0.1`, ignores proxies and does not follow redirects. `MONIFY_SERVER` can change the port, but not the address.
-- It checks that Monify is answering before it logs in, checks a saved login or loads prices. This catches other programs using the port by mistake. It cannot catch a program that deliberately copies Monify's reply.
+- It checks that KellyOS is answering before it logs in, checks a saved login or loads prices. This catches other programs using the port by mistake. It cannot catch a program that deliberately copies KellyOS's reply.
 - It never saves your password. Windows Credential Manager keeps the login session. Logging out ends the session on the server and removes it from Windows. If the server session cannot be ended, the app tells you.
 - A confirmed demo order gets a request ID. If the reply is missing, **Review order to retry** shows the same order and reuses that ID after you confirm it again. Pending retries last while your account is open in this app. The server must support request IDs before this version can send demo orders.
 - The connection is not encrypted. Before it can use a server on another computer, it needs HTTPS and a login that can be revoked for each device.

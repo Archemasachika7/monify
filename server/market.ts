@@ -4,7 +4,7 @@ import { angelIndexChart, angelQuote } from './angelMarket.js'
 import { alpacaChart, alpacaQuote } from './alpacaMarket.js'
 import { dropPlaceholders } from './marketBars.js'
 
-const UA = { 'User-Agent': 'Mozilla/5.0 (Monify)' }
+const UA = { 'User-Agent': 'Mozilla/5.0 (KellyOS)' }
 const BASE = 'https://query1.finance.yahoo.com'
 
 export type MarketSource = 'angel-one' | 'yahoo' | 'alpaca-iex' | 'alpaca-sip'

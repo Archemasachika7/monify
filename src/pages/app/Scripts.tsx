@@ -174,7 +174,7 @@ export function Scripts() {
     const live = () => worker.current === w
     let sent = 0
     try {
-      if ((await api.health()).orderRequestIds !== true) throw new Error('Update the Monify server before running scripts from this version.')
+      if ((await api.health()).orderRequestIds !== true) throw new Error('Update the KellyOS server before running scripts from this version.')
       await ask(w, { type: 'init', code: cur.code })
       const [past, now] = await Promise.all([loadBars(symbol, bars), account(symbol)])
       if (!past.length) throw new Error('No finished price bars are available for this stock.')

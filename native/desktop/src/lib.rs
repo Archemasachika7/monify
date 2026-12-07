@@ -1,4 +1,4 @@
-//! Monify's native app. Every screen is drawn in Rust with egui, with no web view.
+//! KellyOS's native app. Every screen is drawn in Rust with egui, with no web view.
 //! The same code runs on Windows (`main.rs`) and on Android (the `monify-android` crate).
 // Unsafe code is refused everywhere except the opening trip's OpenGL calls (journey.rs), which need it.
 #![deny(unsafe_code)]
@@ -36,7 +36,7 @@ pub struct Hooks {
     pub reduced_motion: bool,
 }
 
-/// Starts checking Monify and loading prices, then opens the app with these window options.
+/// Starts checking KellyOS and loading prices, then opens the app with these window options.
 pub fn run(options: eframe::NativeOptions, hooks: Hooks) -> eframe::Result {
     // Tests can choose another port on this device. Stop if the address is wrong, instead of opening the real account.
     let setting = std::env::var("MONIFY_SERVER").ok();
@@ -57,7 +57,7 @@ pub fn run(options: eframe::NativeOptions, hooks: Hooks) -> eframe::Result {
         store.welcome = Some(film == "signup");
     }
     eframe::run_native(
-        "Monify",
+        "KellyOS",
         options,
         Box::new(move |cc| {
             Ok(Box::new(app::App::new(

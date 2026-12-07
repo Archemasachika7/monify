@@ -1,6 +1,6 @@
 // Read-only client for NSE India's public MCP servers (https://www.nseindia.in/nse-mcp).
 // OFF BY DEFAULT. NSE's Terms of Use bar using its data for virtual trading or simulation, and bar storing it
-// without written permission (https://www.nseindia.com/static/nse-terms-of-use). Monify offers paper trading,
+// without written permission (https://www.nseindia.com/static/nse-terms-of-use). KellyOS offers paper trading,
 // so set NSE_MCP=on only with NSE's written permission. Even then, do not save NSE data unless that permission covers it.
 // Live values run 1-3 minutes behind. NSE prices are NOT adjusted for splits or bonuses, so they are
 // shown as quotes only and never feed the return, volatility or risk models.

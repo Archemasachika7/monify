@@ -5,7 +5,7 @@ const proofPrefix = '4d4f4e4950524631' // MONIPRF1
 const sepolia = '0xaa36a7'
 
 function cryptoApi() {
-  if (!globalThis.crypto?.subtle) throw new Error('Open Monify on localhost or HTTPS to use encryption.')
+  if (!globalThis.crypto?.subtle) throw new Error('Open KellyOS on localhost or HTTPS to use encryption.')
   return globalThis.crypto
 }
 
@@ -37,7 +37,7 @@ export async function sealFile(name: string, data: Uint8Array, phrase: string) {
 }
 
 export async function openFile(bytes: Uint8Array, phrase: string) {
-  if (!isArchive(bytes)) throw new Error('Choose a valid Monify encrypted archive.')
+  if (!isArchive(bytes)) throw new Error('Choose a valid KellyOS encrypted archive.')
   const header = bytes.slice(0, HEADER)
   const key = await keyFor(phrase, header.slice(8, 24))
   let plain: ArrayBuffer
@@ -84,13 +84,13 @@ export async function readChain(wallet: VaultWallet, hash: string) {
   const tx = await wallet.request({ method: 'eth_getTransactionByHash', params: [hash] }) as
     { input?: string; from?: string; to?: string; blockHash?: string; hash?: string } | null
   if (!tx?.blockHash) throw new Error('The transaction is missing or still pending.')
-  if (tx.hash?.toLowerCase() !== hash.toLowerCase() || !tx.from || tx.from.toLowerCase() !== tx.to?.toLowerCase()) throw new Error('This is not a Monify self-transfer.')
+  if (tx.hash?.toLowerCase() !== hash.toLowerCase() || !tx.from || tx.from.toLowerCase() !== tx.to?.toLowerCase()) throw new Error('This is not a KellyOS self-transfer.')
   const receipt = await wallet.request({ method: 'eth_getTransactionReceipt', params: [hash] }) as { status?: string; blockHash?: string } | null
   if (receipt?.status !== '0x1' || receipt.blockHash !== tx.blockHash) throw new Error('The transaction has not confirmed successfully.')
   const input = tx.input?.toLowerCase() ?? ''
   if (input.length === 82 && input.startsWith('0x' + proofPrefix) && /^[0-9a-f]{64}$/.test(input.slice(18))) return { digest: input.slice(18) }
   if (input.length > 2 + CHAIN_LIMIT * 2 || !/^0x(?:[0-9a-f]{2})+$/.test(input)) throw new Error('Unrecognized archive.')
   const bytes = Uint8Array.from(input.slice(2).match(/../g)!, b => parseInt(b, 16))
-  if (!isArchive(bytes)) throw new Error('This transaction does not contain a Monify archive.')
+  if (!isArchive(bytes)) throw new Error('This transaction does not contain a KellyOS archive.')
   return { bytes }
 }

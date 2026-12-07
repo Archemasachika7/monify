@@ -1,4 +1,4 @@
-"""Exports IBM Granite TinyTimeMixer r2 (512 -> 96, Apache-2.0) to ONNX for Monify's forecast.
+"""Exports IBM Granite TinyTimeMixer r2 (512 -> 96, Apache-2.0) to ONNX for KellyOS's forecast.
 
 Runs in GitHub Actions (.github/workflows/export-models.yml), so no Python is needed on the owner's PC.
 Two exports are tried; each is kept only if onnxruntime matches PyTorch within 1e-4:
@@ -129,5 +129,5 @@ if not kept:
 (OUT / "NOTICE.txt").write_text(
     f"{REPO} (revision {REVISION}) by IBM, licensed under the Apache License 2.0.\n"
     "https://huggingface.co/ibm-granite/granite-timeseries-ttm-r2\n"
-    "Converted to ONNX for Monify; weights unchanged.\n")
+    "Converted to ONNX for KellyOS; weights unchanged.\n")
 print("kept:", kept)

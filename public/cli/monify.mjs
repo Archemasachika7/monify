@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Monify in the terminal. Needs Node.js 20 or newer and nothing else. It also works over SSH.
+// KellyOS in the terminal. Needs Node.js 20 or newer and nothing else. It also works over SSH.
 // Reads MONIFY_URL and MONIFY_TOKEN from the environment, and saves nothing to disk.
 import { randomUUID } from 'node:crypto'
 
-const HELP = `Monify in the terminal
+const HELP = `KellyOS in the terminal
 
   node monify.mjs search <name>                    Find a stock's full symbol
   node monify.mjs quote <symbol> [symbol...]       Get recent quotes
@@ -20,8 +20,8 @@ const HELP = `Monify in the terminal
 Add --json for JSON output.
 To safely retry a buy or sell, add --request-id and the ID shown with the error.
 
-Set MONIFY_URL to your Monify address and MONIFY_TOKEN to a token from Account menu > Connect AI.
-Use full symbols, such as RELIANCE.NS or AAPL. Monify cannot place real trades.`
+Set MONIFY_URL to your KellyOS address and MONIFY_TOKEN to a token from Account menu > Connect AI.
+Use full symbols, such as RELIANCE.NS or AAPL. KellyOS cannot place real trades.`
 
 class UsageError extends Error {}
 
@@ -119,7 +119,7 @@ async function intro() {
 }
 
 /** While a reply is on its way: a strip of candles that ticks along, then disappears. */
-async function waiting(promise, label = 'Asking Monify') {
+async function waiting(promise, label = 'Asking KellyOS') {
   const err = process.stderr
   if (!moving(err)) return promise
   const candles = '▁▂▄▃▅▆▄▇▅▆▃▅▂▄▆▇'
@@ -142,9 +142,9 @@ async function waiting(promise, label = 'Asking Monify') {
 function settings() {
   const token = process.env.MONIFY_TOKEN?.trim()
   if (!token) throw new UsageError('Set MONIFY_TOKEN first. Create a token from Account menu > Connect AI.')
-  if (!/^mfy_[A-Za-z0-9_-]{43}$/.test(token)) throw new UsageError('MONIFY_TOKEN is not a Monify token. Tokens start with mfy_.')
+  if (!/^mfy_[A-Za-z0-9_-]{43}$/.test(token)) throw new UsageError('MONIFY_TOKEN is not a KellyOS token. Tokens start with mfy_.')
   let url
-  try { url = new URL(process.env.MONIFY_URL ?? '') } catch { throw new UsageError('Set MONIFY_URL to your Monify address, such as https://example.com.') }
+  try { url = new URL(process.env.MONIFY_URL ?? '') } catch { throw new UsageError('Set MONIFY_URL to your KellyOS address, such as https://example.com.') }
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   if (url.username || url.password || (url.protocol !== 'https:' && !(local && url.protocol === 'http:'))) {
     throw new UsageError('MONIFY_URL must start with https:// so your token stays private. Only localhost can use http://.')
@@ -165,15 +165,15 @@ async function rpc(method, params) {
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   }))
   const reply = await response.json().catch(() => null)
-  if (!response.ok || reply?.error) throw new Error(reply?.error?.message ?? `Monify returned an error (${response.status}).`)
-  if (!reply?.result) throw new Error('This address did not return a Monify reply. Check MONIFY_URL.')
+  if (!response.ok || reply?.error) throw new Error(reply?.error?.message ?? `KellyOS returned an error (${response.status}).`)
+  if (!reply?.result) throw new Error('This address did not return a KellyOS reply. Check MONIFY_URL.')
   return reply.result
 }
 
 async function call(name, args = {}) {
   const result = await rpc('tools/call', { name, arguments: args })
   const text = result.content?.[0]?.text ?? ''
-  if (result.isError) throw new Error(text || 'Monify could not complete this request.')
+  if (result.isError) throw new Error(text || 'KellyOS could not complete this request.')
   return JSON.parse(text)
 }
 
@@ -225,7 +225,7 @@ async function order(side, args, givenId) {
     })
   } catch (error) {
     const offline = error instanceof TypeError || error?.name === 'TimeoutError'
-    const reason = offline ? 'Monify did not reply. Check MONIFY_URL and your connection.' : error.message
+    const reason = offline ? 'KellyOS did not reply. Check MONIFY_URL and your connection.' : error.message
     throw new Error(`${reason}\nIf you are not sure the order was placed, check your orders. To retry it safely, run the same command with: --request-id ${requestId}`)
   }
 }
@@ -273,7 +273,7 @@ async function run(argv) {
 
 run(process.argv.slice(2)).catch((error) => {
   const offline = error instanceof TypeError || error?.name === 'TimeoutError'
-  const message = offline ? 'Monify did not reply. Check MONIFY_URL and your connection.' : error?.message ?? 'Something went wrong.'
+  const message = offline ? 'KellyOS did not reply. Check MONIFY_URL and your connection.' : error?.message ?? 'Something went wrong.'
   console.error(message.split('\n').map(clean).join('\n'))
   process.exitCode = error instanceof UsageError ? 2 : 1
 })

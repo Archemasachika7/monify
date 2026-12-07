@@ -1,3 +1,3 @@
 ibm-granite/granite-timeseries-ttm-r2 (revision main) by IBM, licensed under the Apache License 2.0.
 https://huggingface.co/ibm-granite/granite-timeseries-ttm-r2
-Converted to ONNX for Monify; weights unchanged.
+Converted to ONNX for KellyOS; weights unchanged.

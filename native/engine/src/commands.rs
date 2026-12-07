@@ -48,7 +48,7 @@ pub fn short(symbol: &str) -> &str {
         .unwrap_or(symbol)
 }
 
-/// Returns the ticker in capitals, or nothing if Monify does not support it.
+/// Returns the ticker in capitals, or nothing if KellyOS does not support it.
 pub fn parse_symbol(value: &str) -> Option<String> {
     let symbol = value.trim().to_ascii_uppercase();
     let letters = |text: &str, most: usize| {

@@ -24,9 +24,9 @@ const STEPS = [
 
 const FAQ = [
   ['What happens to my virtual money?', 'Your demo cash changes when a paper order fills. You can review holdings and orders, or reset your account from the account menu.'],
-  ['Where do market prices come from?', 'Monify can use Angel One SmartAPI for supported Indian equity quotes when configured. It uses Yahoo Finance for public quotes and historical charts. Prices can be delayed.'],
+  ['Where do market prices come from?', 'KellyOS can use Angel One SmartAPI for supported Indian equity quotes when configured. It uses Yahoo Finance for public quotes and historical charts. Prices can be delayed.'],
   ['What happens if the market is closed?', 'Paper orders are queued until the market opens. A limit order still has to meet your limit price before it can fill.'],
-  ['How do I use a Python script?', 'Download historical candles from the Python backtest screen, run your script locally, and import the signals it produced. Monify replays them against the downloaded candles.'],
+  ['How do I use a Python script?', 'Download historical candles from the Python backtest screen, run your script locally, and import the signals it produced. KellyOS replays them against the downloaded candles.'],
 ]
 
 /** Looping lines like those on the opening sheet. They are made from math and do not copy any real note. */

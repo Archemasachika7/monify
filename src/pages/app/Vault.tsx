@@ -81,7 +81,7 @@ export function Vault() {
   }
   async function publish(item: Entry, full: boolean) {
     const label = full ? 'the encrypted file' : 'the archive checksum'
-    if (!window.confirm('Publish ' + label + ' with your wallet address on the public Sepolia testnet? The record cannot be erased by Monify. Your wallet will show the test ETH fee.')) return 'Cancelled.'
+    if (!window.confirm('Publish ' + label + ' with your wallet address on the public Sepolia testnet? The record cannot be erased by KellyOS. Your wallet will show the test ETH fee.')) return 'Cancelled.'
     const wallet = browserWallet()
     const sent = await publishArchive(wallet, item.digest, full ? await getBytes(item.digest) : undefined)
     setHash(sent)
@@ -93,13 +93,13 @@ export function Vault() {
     <fieldset disabled={busy} className={card}>
       <label className="block space-y-1 text-sm font-semibold"><span>Vault passphrase</span>
         <input className={field} type="password" autoComplete="off" value={phrase} onChange={e => setPhrase(e.target.value)} /></label>
-      <p className="text-sm text-muted">Use at least 12 characters and keep a copy of your passphrase. Monify cannot reset it or decrypt your archives.</p>
+      <p className="text-sm text-muted">Use at least 12 characters and keep a copy of your passphrase. KellyOS cannot reset it or decrypt your archives.</p>
       <label className="block space-y-1 text-sm font-semibold"><span>File or downloaded .monify archive</span>
         <input className={field} type="file" onChange={e => setSource(e.target.files?.[0] ?? null)} /></label>
       <div className="flex flex-wrap gap-2">
         <button className={btn} disabled={!source || phrase.length < 12} onClick={() => act(() => save(false))}>Encrypt and save file</button>
         <button className={btn} disabled={!source || !phrase} onClick={() => act(async () => {
-          if (!source || source.size > MAX_ARCHIVE) throw new Error('Choose a Monify archive up to 4 MiB.')
+          if (!source || source.size > MAX_ARCHIVE) throw new Error('Choose a KellyOS archive up to 4 MiB.')
           return recover(new Uint8Array(await source.arrayBuffer()))
         })}>Recover local archive</button>
         <button className={btn} disabled={phrase.length < 12} onClick={() => act(() => save(true))}>Back up practice account</button>

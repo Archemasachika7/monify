@@ -49,7 +49,7 @@ export function LandingFilm() {
           <video ref={video} src={`/film/monify-${shape.name}.mp4`} poster={`/film/monify-${shape.name}.jpg`}
             width={shape.width} height={shape.height} muted loop playsInline preload="none"
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-            aria-label="Monify film" aria-describedby="landing-film-description" />
+            aria-label="KellyOS film" aria-describedby="landing-film-description" />
           <button type="button" onClick={toggle} className="landing-film-toggle">
             {playing ? <Pause size={17} aria-hidden /> : <Play size={17} aria-hidden />}
             {playing ? 'Pause film' : 'Play film'}

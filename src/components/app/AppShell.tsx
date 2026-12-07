@@ -106,7 +106,7 @@ function SideNav() {
   const current = currentLink(useLocation().pathname)
   return (
     <aside className="app-side">
-      <Link to="/app" className="brand-link mb-2 flex min-h-12 items-center gap-2" aria-label="Monify dashboard"><Brand compact="always" /></Link>
+      <Link to="/app" className="brand-link mb-2 flex min-h-12 items-center gap-2" aria-label="KellyOS dashboard"><Brand compact="always" /></Link>
       <nav aria-label="Main">
         {SIDE_NAV.map((group) => (
           <div key={group.title} className="app-side-links">
@@ -172,7 +172,7 @@ function TopBar() {
                 <MenuBtn icon={theme === 'dark' ? Sun : Moon} onClick={flip}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</MenuBtn>
                 <MenuBtn icon={Plug} onClick={() => { setMenu(false); navigate('/app/connect') }}>Connect AI</MenuBtn>
                 <MenuBtn icon={Archive} onClick={() => { setMenu(false); navigate('/app/vault') }}>Personal vault</MenuBtn>
-                <MenuBtn icon={BookOpen} onClick={() => { window.location.href = '/#how' }}>How Monify works</MenuBtn>
+                <MenuBtn icon={BookOpen} onClick={() => { window.location.href = '/#how' }}>How KellyOS works</MenuBtn>
                 <MenuBtn icon={RotateCcw} onClick={reset}>Reset demo account</MenuBtn>
                 <MenuBtn icon={LogOut} onClick={logout}>Log out</MenuBtn>
               </motion.div>

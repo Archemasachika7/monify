@@ -22,7 +22,7 @@ export function ProductFilm() {
 
   const scene = SCENES[i]
   return (
-    <figure className="relative overflow-hidden rounded-xl border border-line bg-panel" aria-label="Monify product demo">
+    <figure className="relative overflow-hidden rounded-xl border border-line bg-panel" aria-label="KellyOS product demo">
       <div className="flex items-center gap-1.5 border-b border-line bg-sunk px-3 py-2">
         <span className="size-2.5 rounded-full bg-line" /><span className="size-2.5 rounded-full bg-line" /><span className="size-2.5 rounded-full bg-line" />
         <span className="ml-3 truncate text-[11px] text-muted">monify.antideploy.app/app</span>

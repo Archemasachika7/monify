@@ -24,7 +24,7 @@ export function PracticePreview() {
       <figure className="practice-preview" aria-labelledby="practice-chart-title">
         <figcaption className="practice-preview-cap">
           <span className="practice-preview-icon"><CandlestickChart size={19} aria-hidden /></span>
-          <span><strong id="practice-chart-title">Monify practice index</strong><span className="practice-preview-note">Fictional market data</span></span>
+          <span><strong id="practice-chart-title">KellyOS practice index</strong><span className="practice-preview-note">Fictional market data</span></span>
           <span className="practice-preview-unit">Index points</span>
         </figcaption>
         <div className="practice-preview-content">
@@ -38,7 +38,7 @@ export function PracticePreview() {
             </div>
           </div>
           <div className="practice-preview-chart">
-            <AreaChart key={window} points={points} up={change >= 0} tone="dark" accent="#6fcdf8" height={184} label="Fictional Monify practice index" format={format} timeFormat={session} />
+            <AreaChart key={window} points={points} up={change >= 0} tone="dark" accent="#6fcdf8" height={184} label="Fictional KellyOS practice index" format={format} timeFormat={session} />
           </div>
           <div className="practice-preview-axis"><span>{session(first.time)}</span><span>{session(last.time)}</span></div>
         </div>

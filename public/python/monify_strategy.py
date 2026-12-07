@@ -9,7 +9,7 @@ def generate_signals(candles):
     """One example experiment. Replace this function with your own rules."""
     closes = [float(candle["close"]) for candle in candles]
     previous_above = None
-    # Skip the final candle because Monify fills at the following candle's open.
+    # Skip the final candle because KellyOS fills at the following candle's open.
     for index in range(19, len(candles) - 1):
         above = mean(closes[index - 4:index + 1]) > mean(closes[index - 19:index + 1])
         if previous_above is False and above:

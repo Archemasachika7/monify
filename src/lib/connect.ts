@@ -5,17 +5,17 @@ export interface Guide { id: string; label: string; steps: GuideStep[] }
 
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 
-const token: GuideStep = { text: 'Log in to Monify, then open the account menu and choose Connect AI. Create a token and copy it. It is shown only once.' }
+const token: GuideStep = { text: 'Log in to KellyOS, then open the account menu and choose Connect AI. Create a token and copy it. It is shown only once.' }
 const setToken: GuideStep[] = [
   {
     text: 'Paste the token when asked. It lasts until you close this terminal. On Mac, Linux or SSH:',
     label: 'Mac, Linux or SSH (bash or zsh)',
-    code: "printf 'Monify token: '; read -rs MONIFY_TOKEN; export MONIFY_TOKEN; echo",
+    code: "printf 'KellyOS token: '; read -rs MONIFY_TOKEN; export MONIFY_TOKEN; echo",
   },
   {
     text: 'On Windows, use PowerShell instead:',
     label: 'Windows PowerShell',
-    code: "$env:MONIFY_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'Monify token' -AsSecureString)).Password",
+    code: "$env:MONIFY_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'KellyOS token' -AsSecureString)).Password",
   },
 ]
 
@@ -30,23 +30,23 @@ export function guides(origin: string): Guide[] {
           label: '.mcp.json',
           code: json({ mcpServers: { monify: { type: 'http', url, headers: { Authorization: 'Bearer ${MONIFY_TOKEN}' } } } }),
         },
-        { text: 'Start claude in the same terminal and approve the Monify server. Type /mcp to check that it is connected.' },
+        { text: 'Start claude in the same terminal and approve the KellyOS server. Type /mcp to check that it is connected.' },
       ],
     },
     {
       id: 'plugin', label: 'Claude plugin', steps: [
         token,
         { text: 'Download the plugin .zip from this site and unzip it. You should get a folder named monify. Open a terminal in the folder that contains it.' },
-        { text: 'Set the Monify address. On Mac, Linux or SSH:', label: 'Mac, Linux or SSH (bash or zsh)', code: `export MONIFY_URL=${origin}` },
+        { text: 'Set the KellyOS address. On Mac, Linux or SSH:', label: 'Mac, Linux or SSH (bash or zsh)', code: `export MONIFY_URL=${origin}` },
         { text: 'On Windows, use PowerShell instead:', label: 'Windows PowerShell', code: `$env:MONIFY_URL = '${origin}'` },
         ...setToken,
-        { text: 'Start Claude Code with the plugin. Type /mcp to check that Monify is connected.', label: 'Terminal', code: 'claude --plugin-dir ./monify' },
+        { text: 'Start Claude Code with the plugin. Type /mcp to check that KellyOS is connected.', label: 'Terminal', code: 'claude --plugin-dir ./monify' },
       ],
     },
     {
       id: 'codex', label: 'Codex', steps: [
         token, ...setToken,
-        { text: 'Add Monify. Codex saves the name of the variable, not the token.', label: 'Terminal', code: `codex mcp add monify --url ${url} --bearer-token-env-var MONIFY_TOKEN` },
+        { text: 'Add KellyOS. Codex saves the name of the variable, not the token.', label: 'Terminal', code: `codex mcp add monify --url ${url} --bearer-token-env-var MONIFY_TOKEN` },
         { text: 'Start codex in the same terminal. Type /mcp to check that it is connected.' },
       ],
     },
@@ -70,7 +70,7 @@ export function guides(origin: string): Guide[] {
           label: 'mcp.json',
           code: json({ mcpServers: { monify: { url, headers: { Authorization: 'Bearer ${env:MONIFY_TOKEN}' } } } }),
         },
-        { text: 'Open Cursor’s MCP settings and check that Monify is connected.' },
+        { text: 'Open Cursor’s MCP settings and check that KellyOS is connected.' },
       ],
     },
     {
@@ -80,18 +80,18 @@ export function guides(origin: string): Guide[] {
           text: 'Save this as .vscode/mcp.json. If the file exists, add these entries to its "inputs" and "servers" sections.',
           label: '.vscode/mcp.json',
           code: json({
-            inputs: [{ type: 'promptString', id: 'monify-token', description: 'Monify token', password: true }],
+            inputs: [{ type: 'promptString', id: 'monify-token', description: 'KellyOS token', password: true }],
             servers: { monify: { type: 'http', url, headers: { Authorization: 'Bearer ${input:monify-token}' } } },
           }),
         },
-        { text: 'Start the Monify server from that file, and paste your token when VS Code asks.' },
+        { text: 'Start the KellyOS server from that file, and paste your token when VS Code asks.' },
       ],
     },
     {
       id: 'terminal', label: 'Terminal and SSH', steps: [
         { ...token, text: `${token.text} You also need Node.js 20 or newer. To use SSH, connect to your server first and run these steps there.` },
         {
-          text: 'Download the Monify command. You can read the file before you run it. On Mac, Linux or SSH:',
+          text: 'Download the KellyOS command. You can read the file before you run it. On Mac, Linux or SSH:',
           label: 'Mac, Linux or SSH (bash or zsh)',
           code: `curl -fsSL ${origin}/cli/monify.mjs -o monify.mjs\nexport MONIFY_URL=${origin}`,
         },
@@ -109,7 +109,7 @@ export function guides(origin: string): Guide[] {
         token,
         { text: 'Choose an app that supports MCP over Streamable HTTP and lets you set a bearer token. Enter this address:', label: 'Server address', code: url },
         { text: 'Set the Authorization header to Bearer, a space, then your token. Use the app’s secret storage if it has one.' },
-        { text: 'Apps that only support OAuth sign-in cannot connect yet. These may include web chat apps. An AI model needs an app like this to use Monify.' },
+        { text: 'Apps that only support OAuth sign-in cannot connect yet. These may include web chat apps. An AI model needs an app like this to use KellyOS.' },
       ],
     },
   ]

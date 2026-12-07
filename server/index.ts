@@ -331,7 +331,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const hostname = process.env.MONIFY_HOST ?? '127.0.0.1'
   // Claim the port before opening the embedded database. Two launches can race.
   let ready = false
-  const listener = serve({ fetch: (req, env) => ready ? app.fetch(req, env) : new Response('Starting Monify', { status: 503 }), port, hostname }, async () => {
+  const listener = serve({ fetch: (req, env) => ready ? app.fetch(req, env) : new Response('Starting KellyOS', { status: 503 }), port, hostname }, async () => {
     try {
       await initDb()
       ready = true

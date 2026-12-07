@@ -236,7 +236,7 @@ pub fn main_button(text: &str) -> Button<'static> {
     .stroke(Stroke::NONE)
 }
 
-/// A small lime tile with "M", beside the word Monify.
+/// A small lime tile with "K", beside the word KellyOS.
 pub fn brand(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
     ui.painter()
@@ -244,7 +244,7 @@ pub fn brand(ui: &mut Ui) {
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
-        "M",
+        "K",
         FontId::new(16.0, eframe::egui::FontFamily::Name("bold".into())),
         theme::ON_SIGNAL,
     );

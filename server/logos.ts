@@ -70,7 +70,7 @@ async function load(url: string): Promise<Logo | null> {
     throw new Error(`Logo source returned ${response.status}`)
   }
   const type = response.headers.get('content-type')?.split(';')[0].trim()
-  // "tile" is a made-up picture of the name. Monify's own initials are clearer.
+  // "tile" is a made-up picture of the name. KellyOS's own initials are clearer.
   const usable = (type === 'image/png' || type === 'image/jpeg') && response.headers.get('x-logo-fallback') !== 'tile'
     && Number(response.headers.get('content-length') ?? 0) <= MAX_BYTES
   if (!usable) { await response.body?.cancel(); return null }

@@ -11,7 +11,7 @@ type Stop = { id: string; name: string; title: string; body: string; detail?: st
 
 // Menu links use these ids, so keep "features", "scripts" and "gym".
 const STOPS: Stop[] = [
-  { id: 'start', name: 'Ask', title: 'What is money?', body: 'Paper, ink and a promise. It works because we trust each other to accept it.', detail: 'Monify is where you practise with virtual money.' },
+  { id: 'start', name: 'Ask', title: 'What is money?', body: 'Paper, ink and a promise. It works because we trust each other to accept it.', detail: 'KellyOS is where you practise with virtual money.' },
   { id: 'trees', name: 'Wake up', title: 'It never grows on trees.', body: 'Not mine. Not yours, at least.', detail: 'So try here.' },
   {
     id: 'features', name: 'Place it', title: 'A price is an agreement.',
@@ -90,7 +90,7 @@ export function LandingJourney({ cta, onFail }: { cta: Cta; onFail: () => void }
   }
 
   return (
-    <section ref={track} className="journey" style={{ height: `calc(${SCREENS * 100}svh + 100lvh)` }} aria-label="A trip through Monify">
+    <section ref={track} className="journey" style={{ height: `calc(${SCREENS * 100}svh + 100lvh)` }} aria-label="A trip through KellyOS">
       {STOPS.map((stop, i) => i > 0 && <span key={stop.id} id={stop.id} className="journey-anchor" style={{ top: `${restAt(i) * 100}svh` }} aria-hidden />)}
       <div className="journey-view">
         <SceneView time={time} active={active} onFail={onFail} />

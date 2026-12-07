@@ -11,7 +11,7 @@ pub fn set_data_dir(path: PathBuf) {
     let _ = DATA_DIR.set(path);
 }
 
-/// The folder for Monify's settings: `%APPDATA%\Monify` on Windows, the app's private folder on Android.
+/// The folder for KellyOS's settings: `%APPDATA%\KellyOS` on Windows, the app's private folder on Android.
 pub fn data_dir() -> Option<PathBuf> {
     if let Some(path) = DATA_DIR.get() {
         return Some(path.clone());
@@ -156,7 +156,7 @@ pub mod session {
 pub const HAS_TOOLS: bool = cfg!(windows);
 
 /// True when Windows has "Animation effects" turned off, or MONIFY_REDUCED_MOTION=1 is set. Android passes its own
-/// setting through `Hooks::reduced_motion`. Monify then skips the films and shows each screen's last frame.
+/// setting through `Hooks::reduced_motion`. KellyOS then skips the films and shows each screen's last frame.
 pub fn reduced_motion() -> bool {
     let forced = std::env::var("MONIFY_REDUCED_MOTION").is_ok_and(|v| v == "1");
     #[cfg(windows)]

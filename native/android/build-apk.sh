@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Monify's native Rust Android app as an APK, with Android's own tools and no Gradle.
+# Builds KellyOS's native Rust Android app as an APK, with Android's own tools and no Gradle.
 # Usage (Git Bash, from native/):  android/build-apk.sh [quick|release]
 # Needs: Rust targets aarch64-linux-android and x86_64-linux-android, the Android NDK, and SDK
 # build-tools 36 and platform android-36. Signs with the standard Android debug key, so the APK is

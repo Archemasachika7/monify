@@ -49,7 +49,7 @@ export function Stock() {
   const bars = ch.data?.bars ?? []
   const rangeChg = bars.length > 1 ? ((bars[bars.length - 1].close - bars[0].close) / bars[0].close) * 100 : null
 
-  useEffect(() => { document.title = quote ? `${ticker(symbol)} ${fmt(quote.price, quote.currency)} · Monify` : 'Monify' }, [quote, symbol])
+  useEffect(() => { document.title = quote ? `${ticker(symbol)} ${fmt(quote.price, quote.currency)} · KellyOS` : 'KellyOS' }, [quote, symbol])
 
   const toggleWatch = async () => {
     try {

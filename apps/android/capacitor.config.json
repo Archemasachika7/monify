@@ -1,6 +1,6 @@
 {
   "appId": "app.monify.test",
-  "appName": "Monify Test",
+  "appName": "KellyOS Test",
   "webDir": "www",
   "backgroundColor": "#0b1610",
   "server": {

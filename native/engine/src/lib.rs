@@ -1,4 +1,4 @@
-//! Monify's calculations, shared by its native apps.
+//! KellyOS's calculations, shared by its native apps.
 //!
 //! This is a port of `src/lib/quant.ts`, the Desk commands, and the helpers they use. `tests/parity.rs` checks that both give the
 //! same answers. There is no network or file access here, and no outside library.

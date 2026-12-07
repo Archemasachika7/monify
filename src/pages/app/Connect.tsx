@@ -42,7 +42,7 @@ export function Connect() {
       <header>
         <h1 className="page-title">Connect your AI</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-          Create a token so an AI app or your terminal can use Monify. What they read is sent to that app, and may be sent to its AI provider. Monify cannot place real trades or move real money.
+          Create a token so an AI app or your terminal can use KellyOS. What they read is sent to that app, and may be sent to its AI provider. KellyOS cannot place real trades or move real money.
         </p>
       </header>
       <ErrorLine error={error} />

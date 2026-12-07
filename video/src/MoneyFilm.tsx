@@ -571,7 +571,7 @@ function practice(stage: Stage) {
     ctx.font = `400 ${size * 0.82}px ${DISPLAY}`
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText('Monify', x + size * 1.25, y + size * 0.53)
+    ctx.fillText('KellyOS', x + size * 1.25, y + size * 0.53)
     ctx.restore()
   }
 }

@@ -207,7 +207,7 @@ impl AccountView {
                 ui.selectable_value(&mut self.signup, true, "Create account");
             });
             ui.label(muted(
-                "Use your Monify email and password. The Desk works without logging in.",
+                "Use your KellyOS email and password. The Desk works without logging in.",
             ));
             ui.add_space(6.0);
             let mut send = self.signup && field(ui, "Name", &mut self.name, false);
@@ -348,7 +348,7 @@ impl AccountView {
             ui.label(RichText::new(text).font(theme::bold(16.0)));
             ui.label(match ticket.limit {
                 Some(price) => format!("Limit price: {}", grouped(price, 2)),
-                None => "Market order: it uses Monify’s price when the order fills.".into(),
+                None => "Market order: it uses KellyOS’s price when the order fills.".into(),
             });
             note(ui, "This uses virtual money.");
             ui.horizontal(|ui| {

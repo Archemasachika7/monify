@@ -25,7 +25,7 @@ export function Callback() {
         <p className="mt-2 text-sm text-muted">
           {hadParams
             ? 'Any login parameters were cleared from this page right away. Nothing was saved or sent.'
-            : 'This is the redirect address for the Monify SmartAPI app. Nothing to do here.'}
+            : 'This is the redirect address for the KellyOS SmartAPI app. Nothing to do here.'}
         </p>
         <p className="mt-2 text-sm text-muted">You can close this tab.</p>
         <Link to="/dashboard" className="mt-6 inline-block text-sm font-medium text-accent hover:underline">Go to stocks</Link>

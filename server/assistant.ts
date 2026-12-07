@@ -9,7 +9,7 @@ import type { Headline } from './news'
 export class AssistantError extends Error {}
 
 export const MAX_QUESTION = 2000
-export const FOOTER = 'Monify is for practice with virtual money. This is not advice to buy, sell or hold anything.'
+export const FOOTER = 'KellyOS is for practice with virtual money. This is not advice to buy, sell or hold anything.'
 
 export interface AssistantConfig { baseUrl: string; key: string; model: string }
 
@@ -28,7 +28,7 @@ export function assistantConfig(env = process.env): AssistantConfig | null {
 }
 
 export const SYSTEM = [
-  'You are the helper inside Monify, an app where people practise trading with virtual money.',
+  'You are the helper inside KellyOS, an app where people practise trading with virtual money.',
   'Explain market ideas and summarise the facts and headlines you are given, in plain English, in under 180 words.',
   'Never tell anyone to buy, sell or hold. Never give price targets, predictions or ratings. If asked, say you cannot and explain what they could look at instead.',
   'Only use the facts given below. If they do not answer the question, say so. Do not invent numbers or news.',

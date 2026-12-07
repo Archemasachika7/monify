@@ -1,6 +1,6 @@
-"""Custom handler for a Hugging Face Inference Endpoint that serves Monify's simulated forecast.
+"""Custom handler for a Hugging Face Inference Endpoint that serves KellyOS's simulated forecast.
 
-Model: amazon/chronos-bolt-base (205M parameters, Apache-2.0), used zero-shot: no training on Monify users' data.
+Model: amazon/chronos-bolt-base (205M parameters, Apache-2.0), used zero-shot: no training on KellyOS users' data.
 Deploy (owner's steps, see LAUNCH-PLAN.md): create a model repo with this file and requirements.txt, then create
 an Inference Endpoint from it. Put the endpoint URL in MONIFY_FORECAST_URL and a Hugging Face access token that
 can call it in MONIFY_FORECAST_KEY.

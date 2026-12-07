@@ -1219,7 +1219,7 @@ const STOPS: [Stop; 7] = [
         name: "Ask",
         title: "What is money?",
         body: "Paper, ink and a promise. It works because we trust each other to accept it.",
-        detail: Some("Monify is where you practise with virtual money."),
+        detail: Some("KellyOS is where you practise with virtual money."),
         link: None,
         dark: false,
     },
@@ -1951,7 +1951,7 @@ impl Journey {
         painter.text(
             pos2(mark.right() + 0.6 * rem, bar.center().y),
             Align2::LEFT_CENTER,
-            "Monify",
+            "KellyOS",
             theme::bold(1.2 * rem),
             ink,
         );

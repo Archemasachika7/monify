@@ -38,7 +38,7 @@ export function readAnswer(j: unknown, steps: number) {
   const o = (j ?? {}) as Record<string, unknown>
   const q = (o.quantiles ?? {}) as Record<string, unknown>
   const median = o.median ?? q['0.5'], low = o.low ?? q['0.1'] ?? null, high = o.high ?? q['0.9'] ?? null
-  if (!finite(median, steps)) throw new ForecastError('The forecast model sent an answer Monify could not use, so nothing is shown.', 502)
+  if (!finite(median, steps)) throw new ForecastError('The forecast model sent an answer KellyOS could not use, so nothing is shown.', 502)
   const band = finite(low, steps) && finite(high, steps) && low.every((l, i) => l <= median[i] && median[i] <= high[i])
   return { median, low: band ? low : null, high: band ? high : null }
 }

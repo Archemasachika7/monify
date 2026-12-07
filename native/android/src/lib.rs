@@ -1,7 +1,7 @@
-//! Starts Monify's native Rust app on Android. Android loads `libmonify_android.so` in a NativeActivity
+//! Starts KellyOS's native Rust app on Android. Android loads `libmonify_android.so` in a NativeActivity
 //! and calls `android_main`. Everything else is the shared app in `monify-desktop`.
 //!
-//! The app connects only to `127.0.0.1:8793`. On a phone that is Monify running on your PC, reached
+//! The app connects only to `127.0.0.1:8793`. On a phone that is KellyOS running on your PC, reached
 //! through `adb reverse tcp:8793 tcp:8793`, so nothing goes over Wi-Fi.
 #![cfg(target_os = "android")]
 
@@ -150,6 +150,6 @@ fn android_main(app: AndroidApp) {
         })),
     };
     if let Err(error) = monify_desktop::run(options, hooks) {
-        panic!("Monify could not start: {error}");
+        panic!("KellyOS could not start: {error}");
     }
 }

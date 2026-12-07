@@ -37,7 +37,7 @@ export function Dashboard() {
     for (const f of Array.from(files)) {
       try {
         const r = JSON.parse(await f.text())
-        if (!isReport(r)) throw new Error('not a Monify report')
+        if (!isReport(r)) throw new Error('not a KellyOS report')
         added.push({ key: `file-${r.symbol}-${r.generated}`, report: r, demo: false })
       } catch (e) {
         setError(`${f.name}: ${(e as Error).message}`)

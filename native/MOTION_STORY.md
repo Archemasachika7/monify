@@ -1,4 +1,4 @@
-# Paper, Ink, Promise — the motion story of Monify's native apps
+# Paper, Ink, Promise — the motion story of KellyOS's native apps
 
 The landing page asks **"What is money?"** and answers: *paper, ink and a promise.* It ends with *"Make your mistakes on paper."*
 The app is where that promise is kept. Every animation in the Windows and Android apps is made of those three things, and nothing else.
@@ -84,7 +84,7 @@ Finish: *Tour done. The rest is practice.* Help → **Take the tour** restarts i
 - Green and red only for gains and losses. Lime for the one main action. No gradients, glass, blur or glow. No navy or amber.
 - Always *practice* or *virtual* money. Never *earn*, *profit* or *win*.
 - Every long animation can be skipped with any click, key or tap, and Android's back gesture.
-- Notes are Monify's own design.
+- Notes are KellyOS's own design.
 
 ## Where it lives
 `desktop/src/film3d.rs` (the 3D notes), `launch.rs`, `welcome.rs` (wallet film), `promises.rs`, `tour.rs`, and the auth note in `account.rs`. Test with the `test-hooks` feature: `MONIFY_TEST_FILM=launch|login|signup|promises|tour`.

@@ -1,4 +1,4 @@
-//! Connects to Monify on this PC. These calls wait for a reply, so they run on worker threads.
+//! Connects to KellyOS on this PC. These calls wait for a reply, so they run on worker threads.
 use crate::platform::session;
 use monify_engine::sessions::TimedBar;
 use serde::Deserialize;
@@ -13,7 +13,7 @@ const DEFAULT_SERVER: &str = "http://127.0.0.1:8793";
 const COOKIE: &str = "monify_session";
 const LARGEST_REPLY: u64 = 8 * 1024 * 1024;
 
-/// Only Monify on this PC is allowed, because the connection is not encrypted.
+/// Only KellyOS on this PC is allowed, because the connection is not encrypted.
 pub fn server_address(setting: Option<&str>) -> Option<String> {
     let address = setting.unwrap_or(DEFAULT_SERVER);
     let port = address.strip_prefix("http://127.0.0.1:")?;
@@ -210,7 +210,7 @@ impl Client {
             .max_redirects(0)
             .max_redirects_will_error(false)
             .http_status_as_error(false)
-            .user_agent("Monify native app")
+            .user_agent("KellyOS native app")
             .build();
         let saved = session::get(&server);
         let session = Mutex::new(saved.filter(|token| is_token(token)));
@@ -245,8 +245,8 @@ impl Client {
 
     fn no_reply(error: ureq::Error) -> ApiError {
         let message = match error {
-            ureq::Error::Timeout(_) => "Monify took too long to reply.",
-            _ => "Could not connect to Monify on this PC.",
+            ureq::Error::Timeout(_) => "KellyOS took too long to reply.",
+            _ => "Could not connect to KellyOS on this PC.",
         };
         ApiError::new(message, None)
     }
@@ -258,16 +258,16 @@ impl Client {
             .with_config()
             .limit(LARGEST_REPLY)
             .read_to_vec()
-            .map_err(|_| ApiError::new("Monify's reply could not be read.", None))?;
+            .map_err(|_| ApiError::new("KellyOS's reply could not be read.", None))?;
         if status.is_success() {
             return serde_json::from_slice(&bytes).map_err(|_| {
-                ApiError::new("Monify sent a reply this app does not understand.", None)
+                ApiError::new("KellyOS sent a reply this app does not understand.", None)
             });
         }
         let message = serde_json::from_slice::<Value>(&bytes)
             .ok()
             .and_then(|value| value.get("error")?.as_str().map(str::to_string))
-            .unwrap_or_else(|| format!("Monify could not do that (error {}).", status.as_u16()));
+            .unwrap_or_else(|| format!("KellyOS could not do that (error {}).", status.as_u16()));
         Err(ApiError::new(message, Some(status.as_u16())))
     }
 
@@ -307,7 +307,7 @@ impl Client {
         reply
     }
 
-    /// Checks that Monify is answering, not just that some program is using the port.
+    /// Checks that KellyOS is answering, not just that some program is using the port.
     pub fn health(&self) -> Reply<()> {
         self.health_status().map(|_| ())
     }
@@ -316,7 +316,7 @@ impl Client {
         match self.get::<Health>("/health", &[]) {
             Ok(health) if health.ok && !health.db.is_empty() => Ok(health),
             Ok(_) => Err(ApiError::new(
-                "Another program is using Monify's port.",
+                "Another program is using KellyOS's port.",
                 None,
             )),
             Err(error) => Err(error),
@@ -367,7 +367,7 @@ impl Client {
             .find_map(|header| token_in_cookie(header.to_str().ok()?));
         Self::read::<Value>(response)?;
         let token = token
-            .ok_or_else(|| ApiError::new("Monify did not send a login this app can use.", None))?;
+            .ok_or_else(|| ApiError::new("KellyOS did not send a login this app can use.", None))?;
         let saved = {
             let mut session = self.lock();
             *session = Some(token.clone());
@@ -394,10 +394,10 @@ impl Client {
         match (ended.is_ok(), removed) {
             (true, _) => None,
             (false, true) => Some(
-                "Logged out on this device, but Monify could not end the session. It expires within 30 days.".into(),
+                "Logged out on this device, but KellyOS could not end the session. It expires within 30 days.".into(),
             ),
             (false, false) => Some(
-                format!("Monify could not end the session, and the saved login could not be removed from {}.", session::WHERE),
+                format!("KellyOS could not end the session, and the saved login could not be removed from {}.", session::WHERE),
             ),
         }
     }
@@ -461,7 +461,7 @@ impl Client {
     pub fn place(&self, ticket: &Ticket, request_id: &str) -> Reply<Order> {
         if !self.health_status()?.order_request_ids {
             return Err(ApiError::new(
-                "Update the Monify server before placing demo orders from this version.",
+                "Update the KellyOS server before placing demo orders from this version.",
                 Some(426),
             ));
         }

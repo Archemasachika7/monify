@@ -3,7 +3,7 @@ import { pct, tone } from '../../lib/money'
 
 export const ITEMS = [
   { topic: 'Markets', title: 'Follow the markets', body: 'Track NSE, BSE and US stocks on a watchlist. Practise market, limit and after-market orders, then review your fills and positions.' },
-  { topic: 'Backtests', title: 'Backtest a strategy', body: 'Write JavaScript in Monify or import signals from a Python notebook. Replay your rules on historical candles and review the simulated fills.' },
+  { topic: 'Backtests', title: 'Backtest a strategy', body: 'Write JavaScript in KellyOS or import signals from a Python notebook. Replay your rules on historical candles and review the simulated fills.' },
   { topic: 'Quant Gym', title: 'Train quantitative skills', body: 'Quote markets, solve expected-value puzzles, and see how strategies perform on new data. Read source-linked research on trading firms.' },
   { topic: 'IPOs', title: 'Explore IPO scenarios', body: 'Enter subscription figures to see how institutional, retail and other inputs affect the estimated listing range.' },
 ] as const

@@ -7,7 +7,7 @@
 //!    Sign-up also inks *Issued to <name>*. *Straight into your wallet.*
 //! 5. The rosette opens like an iris onto the wallet page.
 //!
-//! The notes are Monify's own design and copy no real banknote.
+//! The notes are KellyOS's own design and copy no real banknote.
 use crate::film3d::{self as f, Camera, Face, Note, V3, v3};
 use crate::theme;
 use eframe::egui::{

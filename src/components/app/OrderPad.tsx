@@ -54,7 +54,7 @@ export function OrderPad({ quote, side: initialSide, held, cash, onClose, onDone
     sending.current = true
     try {
       if ((await api.health()).orderRequestIds !== true) {
-        setErr('Update the Monify server before placing demo orders from this version.')
+        setErr('Update the KellyOS server before placing demo orders from this version.')
         return
       }
       pending.current ??= { symbol: quote.symbol, side, type, qty: n, limitPrice: type === 'LIMIT' ? px : null, clientId: crypto.randomUUID() }

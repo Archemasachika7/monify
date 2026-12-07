@@ -48,7 +48,7 @@ enum Message {
     Health(Reply<()>),
     Indices(Reply<Vec<IndexItem>>),
     History(String, Reply<Loaded>),
-    /// Monify was not answering at startup, so this history was not requested.
+    /// KellyOS was not answering at startup, so this history was not requested.
     Skipped(String),
     Me(u64, Reply<Option<User>>),
     LoggedIn(u64, Reply<(User, Option<String>)>),
@@ -149,14 +149,14 @@ fn load_history(client: &Client, symbol: &str, version: u64) -> Reply<Loaded> {
 }
 
 impl Store {
-    /// Starts checking Monify and loading these tickers. This runs while the window is opening, because
+    /// Starts checking KellyOS and loading these tickers. This runs while the window is opening, because
     /// starting the graphics is the slowest part of opening the app.
     pub fn start(server: String, symbols: Vec<String>) -> Self {
         let mut store = Self::new(server);
         store.check();
         // Having these ready stops the screen from moving down when they appear.
         store.run(|client| Message::Indices(client.health().and_then(|()| client.indices())));
-        // Prices are requested only if Monify is answering. All of these requests share one check.
+        // Prices are requested only if KellyOS is answering. All of these requests share one check.
         let answering = Arc::new(OnceLock::new());
         for symbol in symbols {
             if !store.histories.contains_key(&symbol) {
@@ -469,7 +469,7 @@ impl Store {
         }
     }
 
-    /// Loads a stock's history on a worker thread. With `answering`, it first checks that Monify is answering.
+    /// Loads a stock's history on a worker thread. With `answering`, it first checks that KellyOS is answering.
     fn load(&mut self, symbol: &str, answering: Option<Arc<OnceLock<bool>>>) {
         self.next_version += 1;
         let (name, version) = (symbol.to_string(), self.next_version);

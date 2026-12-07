@@ -139,7 +139,7 @@ type ScenarioRequest = { returns: number[]; horizon: number; keepDrift: boolean 
 type AndroidQuant = { scenarios(input: ScenarioRequest): Promise<ScenarioResult> }
 
 function androidQuant() {
-  // Capacitor injects this plugin before the Android WebView loads Monify.
+  // Capacitor injects this plugin before the Android WebView loads KellyOS.
   const native = window as Window & { Capacitor?: { Plugins?: { MonifyQuant?: AndroidQuant } } }
   return native.Capacitor?.Plugins?.MonifyQuant
 }

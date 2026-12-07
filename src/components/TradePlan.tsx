@@ -9,7 +9,7 @@ const INTENT: Record<string, string> = {
   swing: 'Swing', intraday: 'Intraday', positional: 'Positional', 'options-buy': 'Options buy', 'options-sell': 'Options sell',
 }
 
-// Laid out like a broker order window, but read-only: Monify never places orders.
+// Laid out like a broker order window, but read-only: KellyOS never places orders.
 export function TradePlan({ r }: { r: Report }) {
   const p = r.plan
   const [copied, setCopied] = useState(false)

@@ -1,4 +1,4 @@
-//! Monify for Windows. Every screen is drawn in Rust, with no web view.
+//! KellyOS for Windows. Every screen is drawn in Rust, with no web view.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
@@ -9,7 +9,7 @@ fn main() -> eframe::Result {
     let icon = from_png_bytes(include_bytes!("../icon.png")).unwrap_or_default();
     #[cfg_attr(not(feature = "test-hooks"), allow(unused_mut))]
     let mut viewport = ViewportBuilder::default()
-        .with_title("Monify")
+        .with_title("KellyOS")
         .with_icon(icon)
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([960.0, 640.0]);

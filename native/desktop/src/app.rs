@@ -146,7 +146,7 @@ impl App {
             Ok(Command::Panel {
                 code: Some(code), ..
             }) if !is_panel(code) => {
-                self.message = format!("{code} needs NSE data, which is turned off in Monify.");
+                self.message = format!("{code} needs NSE data, which is turned off in KellyOS.");
                 return;
             }
             Ok(Command::Panel { code, symbol, peer }) => {
@@ -210,7 +210,7 @@ impl App {
         if Self::narrow(ui) {
             ui.horizontal_wrapped(|ui| {
                 brand(ui);
-                ui.label(RichText::new("Monify").font(theme::bold(18.0)));
+                ui.label(RichText::new("KellyOS").font(theme::bold(18.0)));
                 for (page, name) in [(Page::Desk, "Desk"), (Page::Account, "Account")] {
                     let tab = ui.selectable_value(&mut self.page, page, name);
                     if page == Page::Account {
@@ -242,7 +242,7 @@ impl App {
         }
         ui.horizontal(|ui| {
             brand(ui);
-            ui.label(RichText::new("Monify").font(theme::bold(20.0)));
+            ui.label(RichText::new("KellyOS").font(theme::bold(20.0)));
             ui.add_space(6.0);
             let width = (ui.available_width() - 550.0).max(120.0);
             self.command_line(ui, width);
@@ -701,11 +701,11 @@ impl eframe::App for App {
             }
             let loaded = !self.store.indices.is_empty();
             match (self.store.connected, self.page) {
-                (None, _) => empty(ui, "Connecting to Monify…", true),
+                (None, _) => empty(ui, "Connecting to KellyOS…", true),
                 (Some(false), _) if !loaded => {
                     let server = self.store.server();
                     let text = format!(
-                        "{} Start Monify at {server}, then try again.",
+                        "{} Start KellyOS at {server}, then try again.",
                         self.store.connection_error
                     );
                     empty(ui, &text, false);

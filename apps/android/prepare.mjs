@@ -1,5 +1,5 @@
 // Runs after "cap add android". It limits unencrypted connections to 127.0.0.1, which "adb reverse" links to
-// the PC over USB. It also turns off Android backups and adds the Monify icon.
+// the PC over USB. It also turns off Android backups and adds the KellyOS icon.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

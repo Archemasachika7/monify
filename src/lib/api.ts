@@ -1,4 +1,4 @@
-// Typed client for the Monify API (same origin; cookies carry the session).
+// Typed client for the KellyOS API (same origin; cookies carry the session).
 export type MarketSource = 'angel-one' | 'yahoo' | 'alpaca-iex' | 'alpaca-sip'
 
 export interface Quote {

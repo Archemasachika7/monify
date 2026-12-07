@@ -62,7 +62,7 @@ export function FilmTravel() {
             <video key={shape.name} ref={video} src={`/film/monify-${shape.name}-scroll.mp4`} poster={`/film/monify-${shape.name}-start.jpg`}
               width={shape.width} height={shape.height} muted playsInline preload="none"
               onLoadedData={seek} onSeeked={seek}
-              aria-label="Monify film" aria-describedby="landing-film-description" />
+              aria-label="KellyOS film" aria-describedby="landing-film-description" />
             <div className="film-time" aria-hidden>
               <motion.div className="film-time-line" style={{ transform: progress }} />
               <motion.div className="film-time-dot" style={{ transform: dot }}><span /></motion.div>
