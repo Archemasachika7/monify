@@ -11,7 +11,7 @@ you pay for anything or sign anything.
 
 ## Your to-do list (short version)
 
-1. Name: you picked **Horniman** (7 December 2026). Check and buy `horniman.in` (and `.app`), check the trademark register, then ask an AI to rename the app in one commit.
+1. Name: you picked **Half Kelly** (7 December 2026). `halfkelly.com` is in use; check and buy `halfkelly.in` and `halfkelly.app` (or `halfkellylabs.com`), check the trademark register, then ask an AI to rename the app in one commit.
 2. Replace the Logo.dev secret key. It was posted in a chat, so treat it as public.
 3. Choose hosting (section 7) and create the account. Set the env vars listed there.
 4. Decide on the forecast (section 2). If yes: create a Hugging Face account and an Inference
@@ -55,7 +55,9 @@ is free to buy or that no one owns the trademark. Before choosing:
 - search the Play Store and the App Store for the name;
 - search the Indian trademark register (ipindia.gov.in), class 36 (finance) and class 9 (software).
 
-**Owner's choice (7 December 2026): Horniman.** `horniman.com` is in use, so aim for `horniman.in` or `horniman.app`.
+**Owner's choice (7 December 2026): Half Kelly.** The Kelly formula says how much of your money to put on a bet; careful traders use half of it. It fits an app that teaches sizing and testing before real money. On 7 December, `halfkelly.com` was in use, while `halfkelly.in`, `halfkelly.app` and `halfkellylabs.com` showed no website.
+
+Other quant-style names checked the same day, with no website on .com, .in or .app: Third Moment, Dalal Sigma, Kelly Mint, Tenth Sigma, Markov Mint, Sharpe Row, Brownian Lane.
 
 Nothing was renamed in the code. When you choose, ask an AI to rename it in one commit.
 
