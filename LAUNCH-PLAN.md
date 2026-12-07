@@ -11,7 +11,7 @@ you pay for anything or sign anything.
 
 ## Your to-do list (short version)
 
-1. Pick a name (section 1). Buy the domain. Then ask an AI to rename the app.
+1. Name: you picked **Horniman** (7 December 2026). Check and buy `horniman.in` (and `.app`), check the trademark register, then ask an AI to rename the app in one commit.
 2. Replace the Logo.dev secret key. It was posted in a chat, so treat it as public.
 3. Choose hosting (section 7) and create the account. Set the env vars listed there.
 4. Decide on the forecast (section 2). If yes: create a Hugging Face account and an Inference
@@ -55,7 +55,7 @@ is free to buy or that no one owns the trademark. Before choosing:
 - search the Play Store and the App Store for the name;
 - search the Indian trademark register (ipindia.gov.in), class 36 (finance) and class 9 (software).
 
-My picks: **Dalal Row**, **Watermark Desk** or **Horniman** (.in).
+**Owner's choice (7 December 2026): Horniman.** `horniman.com` is in use, so aim for `horniman.in` or `horniman.app`.
 
 Nothing was renamed in the code. When you choose, ask an AI to rename it in one commit.
 
@@ -119,6 +119,8 @@ section 5). Today no user data is sent anywhere.
 
 ## 3. Live prices
 
+Already shown on every app screen: a moving ticker of NIFTY 50, SENSEX, BANK NIFTY, S&P 500, NASDAQ and USD/INR, from delayed public quotes.
+
 NSE's own live data **stays off** (`NSE_MCP=off`). NSE's terms bar using it for virtual trading or
 simulation without written permission.
 
@@ -137,6 +139,9 @@ vendor. Until a broker or vendor confirms in writing:
 
 For full redistribution rights the proper route is an NSE-licensed data vendor (for example
 TrueData or Global Datafeeds). Ask them for a quote for "display in a practice trading app".
+
+### News headlines
+The Desk's news panel is off until `MONIFY_NEWS_KEY` is set (`server/news.ts`). It keeps only the headline, source, time and link. Finnhub's free plan is for personal use only; read Marketaux's terms (or pay for a commercial plan) before a public launch. Google News feeds are not used because they are not licensed for reuse.
 
 ### You need to
 - Write to Angel One (or your chosen broker) and ask: "May I show your quotes to other users of
@@ -282,8 +287,9 @@ Every variable is described in `.env.example`. Never put real values in that fil
 |---|---|
 | a. Charges and tax: "What you'd actually keep" (web + Rust, tested) | Done, committed |
 | b. Android test app colours (banknote green, lime `#dfe650`, reduced motion) | Done, committed |
-| b. Native app: reduced-motion support and "test here for a week or more" wording | Done but **uncommitted**: the same files hold other AIs' unfinished native work |
-| b. First-open money intro and wallet deposit animation | Native intro films exist (other AI, uncommitted). A separate deposit animation is **left** |
+| b. Native app: reduced-motion support and "test here for a week or more" wording | Done, committed |
+| b. First-open money intro and wallet deposit animation | Native intro films committed. Web dashboard counts the practice money in once, with an "added to your wallet" note |
+| Moving market ticker with USD/INR on every app screen; terminal look inside the app | Done, committed |
 | c. 1-week / 1-month forecast button and server endpoint | Done, committed; needs the model keys |
 | d. Terminal | Checked. The Desk is keyboard-first already (`/` command line, Alt+1–4, history). Placing orders from the command line is **left** |
 | e. Speed | Checked. Screens, charts, the code editor and the 3D world load only when needed. First load is about 177 kB of zipped JavaScript |
@@ -294,7 +300,7 @@ Every variable is described in `.env.example`. Never put real values in that fil
 
 | Branch | What it adds over `main` | Merge? |
 |---|---|---|
-| `feature/native-login-zoom` (current) | Today's commits, plus a lot of **uncommitted** work by other AIs: native films, in-browser forecast, news, assistant, mood, gym | Yes, after the uncommitted work is finished and committed |
+| `feature/native-login-zoom` (current) | Everything from today, including the other AIs' native films, in-browser forecast, news, assistant, mood and gym work (all committed on 7 December) | Yes, when you are happy with it |
 | `model-export` | A GitHub workflow that exports IBM Granite TTM to ONNX for the in-browser forecast | Yes, if you keep the in-browser forecast |
 | `origin/build/android-rust-monify-20261201` | Older Android Rust engine; `main` already has most of it | Probably not; check for anything missing first |
 | `feature/price-checks-and-reports` | Nothing new | No (already in `main`) |

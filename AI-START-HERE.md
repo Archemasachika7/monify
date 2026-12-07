@@ -78,15 +78,15 @@ export PATH="$HOME/.cargo/bin:$(echo "$PATH" | tr ':' '\n' | grep -viE '^/c/MinG
 
 ## Open work (as of 4 December 2026)
 
-- **Native motion:** `native/MOTION_STORY.md` ("Paper, Ink, Promise") is built on Windows and Android: launch film, auth note, 3D wallet film, three promises and the interactive tour. Branch `feature/native-login-zoom`, not committed. Not done from the plan: haptics, reduced-motion detection, the logout film.
+- **Native motion:** `native/MOTION_STORY.md` ("Paper, Ink, Promise") is built on Windows and Android: launch film, auth note, 3D wallet film, three promises and the interactive tour. Committed on `feature/native-login-zoom`. Not done from the plan: haptics, the logout film.
 - **Native Android:** built and run on an emulator only, not on a real phone. Workspace tools are Windows-only.
 
 - **Windows app:** check stone light mode, the loading candles and the fades, then run clippy and a release build.
 - **Logo.dev:** the owner must replace the secret key.
 - **Design:** the Hallmark design review findings were noted, and the owner chose not to fix them yet.
 - **Vault:** the Sepolia question is still open.
-- **Launch (7 December 2026):** read `LAUNCH-PLAN.md` first. It lists what only the owner can do (name, hosting, forecast keys, broker data permission, legal check). Still to build: the consent step at sign-up with `/terms` and `/privacy` pages; placing orders from the Desk command line; a wallet deposit animation; email verification and "forgot password"; switching the Content-Security-Policy from report-only to enforced.
-- **Native reduced motion:** done in the working copy but not committed, because the same files hold other unfinished native work. Windows reads its "Animation effects" setting, Android reads "Remove animations", and `MONIFY_REDUCED_MOTION=1` forces it. Files: `native/desktop/src/platform.rs`, `app.rs`, `lib.rs`, `promises.rs` (new third-promise wording), `native/android/src/lib.rs`.
+- **Launch (7 December 2026):** read `LAUNCH-PLAN.md` first. It lists what only the owner can do (name, hosting, forecast keys, broker data permission, legal check). The owner picked the name **Horniman** (not renamed in code yet). Still to build: the consent step at sign-up with `/terms` and `/privacy` pages; placing orders from the Desk command line; making `src/lib/charges.ts` (exchange fee 0.00297%) use the newer rates in `src/lib/keep.ts` (0.00307%); email verification and "forgot password"; switching the Content-Security-Policy from report-only to enforced.
+- **Native reduced motion:** committed. Windows reads its "Animation effects" setting, Android reads "Remove animations", and `MONIFY_REDUCED_MOTION=1` forces it. Files: `native/desktop/src/platform.rs`, `app.rs`, `lib.rs`, `promises.rs` (new third-promise wording), `native/android/src/lib.rs`.
 
 ## How to finish a task
 
