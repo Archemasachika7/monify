@@ -1,6 +1,6 @@
 import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react'
 import { ArrowRight, ArrowUpRight, Bookmark, Code2, Dumbbell, FlaskConical, ListOrdered, Plus, Rocket, Search, SquareTerminal, Trash2, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Fund, type Holding, type IndexItem, type WatchItem } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -13,6 +13,8 @@ import { Rosette } from '../../components/app/Rosette'
 import { LiveSpark, SymbolAvatar, symbolHash, tileColor, useIsDark } from '../../components/app/Spark'
 import { toast } from '../../components/app/Toast'
 import { KeepCard } from '../../components/app/KeepCard'
+import { MarketSwitch } from '../../components/app/MarketSwitch'
+import { TickNumber } from '../../components/app/TickNumber'
 import { ordersToFills } from '../../lib/keep'
 
 type Cur = 'INR' | 'USD'
@@ -59,14 +61,15 @@ export function Home() {
         </div>
         <div className="workspace-actions">
           <Link to="/app/desk" className="main-action"><SquareTerminal size={17} aria-hidden /> Open Desk</Link>
-          <a href="#dashboard-watchlist"><Bookmark size={17} aria-hidden /> Watchlist</a>
-          <Link to="/app/orders"><ListOrdered size={17} aria-hidden /> Review orders</Link>
+          {/* One loud action (Hick's law); the yellow appears on nothing else up here (Von Restorff). */}
+          <a href="#dashboard-watchlist" className="quiet"><Bookmark size={17} aria-hidden /> Watchlist</a>
+          <Link to="/app/orders" className="quiet"><ListOrdered size={17} aria-hidden /> Review orders</Link>
         </div>
       </motion.header>
 
       {welcome && (
         <motion.div variants={rise} className="card flex items-center justify-between gap-3 px-4 py-3 text-sm sm:px-5">
-          <p><span className="font-semibold">Your practice account is ready.</span> You have ₹10,00,000 and $10,000 of virtual money. Search a stock to place your first order.</p>
+          <p><span className="font-semibold">Your account is ready.</span> You have ₹10,00,000 and $10,000 to practise with. Search for a stock to place your first order.</p>
           <button onClick={() => setParams({})} aria-label="Dismiss welcome message" className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunk"><X size={16} aria-hidden /></button>
         </motion.div>
       )}
@@ -116,7 +119,6 @@ export function Home() {
       <motion.section variants={rise} aria-labelledby="tools-h">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
           <h2 id="tools-h" className="section-title">Build and practise</h2>
-          <span className="text-xs text-muted">Everything runs on virtual money</span>
         </div>
         <div className="card grid gap-px overflow-hidden bg-line sm:grid-cols-2">
           <Tool i={0} to="/app/scripts" icon={Code2} title="Strategy scripts" body="Write a JavaScript rule, backtest a year, then run it live." />
@@ -186,7 +188,7 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
           <Rosette className="account-note-rosette" />
           <div className="relative flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold text-note-soft">Account value</p>
-            <NoteTabs id="hero-cur" label="Market" value={cur} onChange={setCur} options={[['INR', 'India ₹'], ['USD', 'US $']] as const} />
+            <MarketSwitch id="hero-cur" variant="note" money value={cur} onChange={setCur} />
           </div>
 
           {!f ? (
@@ -202,7 +204,7 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
                   {deposit && (
                     <motion.p role="status" className="mt-3 inline-flex w-fit items-center gap-2 rounded-sm border border-note-line px-2 py-1 text-xs font-semibold text-note-ink"
                       initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: { duration: DUR.standard, ease: EASE } }} exit={{ opacity: 0, transition: { duration: DUR.quick } }}>
-                      <span aria-hidden className="text-note-up">▲</span> <span className="num">{fmt(f.startCash, cur)}</span> practice money added to your wallet
+                      <span aria-hidden className="text-note-up">▲</span> <span className="num">{fmt(f.startCash, cur)}</span> starting cash added
                     </motion.p>
                   )}
                 </AnimatePresence>
@@ -224,9 +226,9 @@ function Hero({ funds, holdings, cur, setCur, error, retry, bench }: {
                   </div>
                   {/* Full amounts need about 30rem to fit side by side. In a narrower card, each gets its own row. */}
                   <dl className="mt-5 grid divide-y divide-note-line rounded-lg border border-note-line bg-note @min-[30rem]:grid-cols-3 @min-[30rem]:divide-x @min-[30rem]:divide-y-0">
-                    <HeroStat label="Cash" value={fmt(f.cash, cur, 0)} />
-                    <HeroStat label="Invested" value={fmt(f.invested, cur, 0)} />
-                    <HeroStat label={positions === 1 ? '1 position' : `${positions} positions`} value={fmt(f.current, cur, 0)} />
+                    <HeroStat label="Cash" value={<TickNumber value={f.cash} format={(v) => fmt(v, cur, 0)} />} />
+                    <HeroStat label="Invested" value={<TickNumber value={f.invested} format={(v) => fmt(v, cur, 0)} />} />
+                    <HeroStat label={positions === 1 ? '1 position' : `${positions} positions`} value={<TickNumber value={f.current} format={(v) => fmt(v, cur, 0)} />} />
                   </dl>
                 </div>
               </motion.div>
@@ -290,10 +292,12 @@ function CountUp({ value, cur, run }: { value: number; cur: Cur; run: boolean })
     const counting = animate(0, value, { duration: 0.9, ease: EASE, onUpdate: setShown })
     return () => counting.stop()
   }, [run, value, reduce])
-  return <>{fmt(run && !reduce ? Math.round(shown) : value, cur)}</>
+  if (run && !reduce) return <>{fmt(Math.round(shown), cur)}</>
+  // After the first deposit count, live changes to the balance tick instead of jumping.
+  return <TickNumber value={value} format={(v) => fmt(v, cur)} />
 }
 
-function HeroStat({ label, value }: { label: string; value: string }) {
+function HeroStat({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-3 px-4 py-2.5 @min-[30rem]:block @min-[30rem]:py-3">
       <dt className="text-sm text-note-soft">{label}</dt>
@@ -317,18 +321,22 @@ function IndexCard({ item }: { item: IndexItem }) {
   const q = item.quote
   return (
     <Link to={`/app/stock/${encodeURIComponent(item.symbol)}`}
-      className="group min-w-[170px] flex-1 snap-start p-4 -outline-offset-2 transition-colors hover:bg-sunk">
+      // Accordion (xl+): the card you point at opens wider and its sparkline reveals the whole day;
+      // folded cards show only the latest part of the day.
+      className="group min-w-[170px] flex-1 snap-start p-4 -outline-offset-2 transition-[background-color,min-width] duration-500 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-sunk motion-reduce:transition-none xl:min-w-[130px] xl:hover:min-w-[300px] xl:focus-visible:min-w-[300px]">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium text-muted">{item.label}</p>
         <ArrowUpRight size={14} className="text-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
       </div>
       {q ? (
         <div className="mt-2 flex items-end justify-between gap-2">
-          <div>
-            <p className="num text-lg font-bold tracking-tight">{q.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
+          <div className="shrink-0">
+            <p className="text-lg font-bold tracking-tight"><TickNumber value={q.price} format={(v) => v.toLocaleString('en-IN', { maximumFractionDigits: 2 })} /></p>
             <p className={`num text-xs font-semibold ${tone(q.changePct)}`}>{pct(q.changePct)}</p>
           </div>
-          <LiveSpark symbol={item.symbol} up={q.changePct >= 0} width={64} height={30} />
+          <span className="flex w-16 min-w-0 shrink justify-end overflow-hidden transition-[width] duration-500 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none xl:group-hover:w-[150px] xl:group-focus-visible:w-[150px]">
+            <LiveSpark symbol={item.symbol} up={q.changePct >= 0} width={150} height={30} className="shrink-0" />
+          </span>
         </div>
       ) : <p className="mt-3 text-sm text-muted">Unavailable</p>}
     </Link>
@@ -371,7 +379,7 @@ function Heatmap({ items }: { items?: WatchItem[] }) {
             return (
               <motion.li key={w.symbol} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1, transition: { delay: i * 0.03, duration: DUR.standard, ease: EASE } }}>
                 <Link to={`/app/stock/${encodeURIComponent(w.symbol)}`}
-                  className={`flex h-[84px] flex-col justify-between rounded-md p-3 text-ink hover:outline-2 hover:-outline-offset-2 hover:outline-ink`}
+                  className={`tint-ease flex h-[84px] flex-col justify-between rounded-md p-3 text-ink hover:outline-2 hover:-outline-offset-2 hover:outline-ink`}
                   style={{ background: `color-mix(in srgb, var(${c >= 0 ? '--up' : '--down'}) ${strength}%, var(--panel))` }}>
                   <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold"><SymbolAvatar symbol={w.symbol} size={20} /><span className="truncate">{ticker(w.symbol)}</span></span>
                   <span>
@@ -480,7 +488,7 @@ function Watchlist({ items, error, reload }: { items?: WatchItem[]; error: strin
               </span>
               <LiveSpark symbol={w.symbol} up={w.quote ? w.quote.changePct >= 0 : undefined} width={84} height={28} className="hidden sm:block" />
               <span className="shrink-0 text-right whitespace-nowrap sm:min-w-36">
-                <span className="num block text-sm font-semibold">{w.quote ? fmt(w.quote.price, w.quote.currency) : '—'}</span>
+                <span className="num block text-sm font-semibold">{w.quote ? <TickNumber value={w.quote.price} format={(v) => fmt(v, w.quote!.currency)} /> : '—'}</span>
                 {w.quote && <span className={`num block text-xs font-medium ${tone(w.quote.changePct)}`}>{fmtSigned(w.quote.change, w.quote.currency)} ({pct(w.quote.changePct)})</span>}
               </span>
             </Link>
@@ -581,7 +589,7 @@ function HoldingsPanel({ holdings, fund, cur }: { holdings?: Holding[]; fund?: F
         <div className="mx-5 mb-5 rounded-lg bg-sunk px-5 py-9 text-center">
           <Rosette className="mx-auto size-20 text-note-line" />
           <p className="mt-4 text-sm font-semibold">No positions yet</p>
-          <p className="mx-auto mt-1 max-w-64 text-xs text-muted">Buy any stock with virtual money. It shows up here once the order fills.</p>
+          <p className="mx-auto mt-1 max-w-64 text-xs text-muted">Stocks you buy show up here once the order fills.</p>
           <button onClick={focusSearch} className="mt-5 inline-flex min-h-10 items-center gap-2 main-action rounded-lg px-4 text-sm font-semibold">
             <Search size={15} aria-hidden /> Find a stock
           </button>

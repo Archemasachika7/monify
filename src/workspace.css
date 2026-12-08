@@ -61,43 +61,32 @@
   border-radius: 1.7rem;
   pointer-events: none;
 }
-/* The practice index looks like a small trading terminal: dark panel, monospace figures, lime line. */
+/* The example practice account card: dark panel, monospace figures, lime line. */
 .practice-preview {
   position: relative; overflow: hidden;
   --pp-bg: #0d1912; --pp-panel: #14261c; --pp-rule: #2a4535; --pp-ink: #eef5e4; --pp-mist: #9fb5a3; --pp-up: #43d695; --pp-down: #ff8c84;
   color: var(--pp-ink); background: var(--pp-bg); border: 1px solid var(--pp-rule); border-radius: 6px;
 }
 .practice-preview .num { font-family: "IBM Plex Mono", var(--font-mono); font-variant-numeric: tabular-nums; }
-.practice-preview-cap, .practice-preview-content, .practice-preview-stats { padding-inline: clamp(.85rem, 2.2vw, 1.4rem); }
+.practice-preview-cap, .practice-preview-content { padding-inline: clamp(.85rem, 2.2vw, 1.4rem); }
 .practice-preview-cap { display: flex; align-items: center; gap: .65rem; border-bottom: 1px solid var(--pp-rule); padding-block: .75rem; background: var(--pp-panel); }
 .practice-preview-cap strong { display: block; font-size: .9rem; letter-spacing: -.01em; }
-.practice-preview-note, .practice-preview-axis, .practice-preview-stats dt { font-size: .7rem; color: var(--pp-mist); }
-.practice-preview-axis, .practice-preview-stats dt { font-family: "IBM Plex Mono", var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+.practice-preview-note, .practice-preview-axis { font-size: .7rem; color: var(--pp-mist); }
+.practice-preview-axis { font-family: "IBM Plex Mono", var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
 .practice-preview-note { display: block; }
 .practice-preview-icon { display: grid; place-items: center; flex: 0 0 2.1rem; height: 2.1rem; border-radius: 4px; color: #20251f; background: var(--signal); }
-.practice-preview-unit { margin-left: auto; padding: .15rem .45rem; border: 1px solid var(--pp-rule); border-radius: 3px; font-size: .68rem; color: var(--signal); letter-spacing: .04em; }
 .practice-preview-content { padding-block: .85rem; }
 .practice-preview-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .45rem; }
 .practice-preview-values { display: flex; align-items: baseline; gap: .6rem; }
 .practice-preview-values > span { font-size: clamp(1.6rem, 3.3vw, 2.4rem); letter-spacing: -.04em; font-weight: 500; line-height: 1.15; }
 .practice-preview-values > strong { color: var(--pp-up); font-size: .8rem; font-weight: 500; }
 .practice-preview-values > strong[data-down] { color: var(--pp-down); }
-.practice-preview-ranges { display: flex; border: 1px solid var(--pp-rule); border-radius: 4px; overflow: hidden; }
-.practice-preview-ranges button { min-width: 2.75rem; min-height: 2.5rem; color: var(--pp-mist); font: 500 .72rem "IBM Plex Mono", var(--font-mono); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
-.practice-preview-ranges button + button { border-left: 1px solid var(--pp-rule); }
-.practice-preview-ranges button:hover { background: var(--pp-panel); color: var(--pp-ink); }
-.practice-preview-ranges button[aria-pressed="true"] { background: var(--signal); color: #20251f; }
-.practice-preview-ranges button:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
 .practice-preview-chart {
   margin-block: 1.75rem .35rem;
   background-image: linear-gradient(var(--pp-panel) 1px, transparent 1px), linear-gradient(90deg, var(--pp-panel) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 .practice-preview-axis { display: flex; justify-content: space-between; padding-top: .35rem; border-top: 1px solid var(--pp-rule); }
-.practice-preview-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; border-top: 1px solid var(--pp-rule); background: var(--pp-panel); }
-.practice-preview-stats > div { padding-block: .65rem; }
-.practice-preview-stats > div + div { border-left: 1px solid var(--pp-rule); padding-left: .85rem; }
-.practice-preview-stats dd { font-weight: 500; font-size: .9rem; }
 
 .landing-tape { background: var(--panel); border-bottom: 1px solid var(--line); }
 .landing-tape-layout { display: flex; align-items: center; gap: 1.15rem; overflow-x: auto; min-height: 3.75rem; scrollbar-width: thin; }
@@ -342,6 +331,9 @@
 .workspace-actions a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; border-radius: .5rem; padding-inline: .85rem; font-size: .875rem; font-weight: 600; }
 .workspace-actions a:not(.main-action) { border: 1px solid var(--line); background: var(--panel); transition: background-color .15s ease; }
 .workspace-actions a:not(.main-action):hover { background: var(--sunk); }
+/* Secondary actions that should read as links, so the one main action stands alone. */
+.workspace-actions a.quiet:not(.main-action) { border-color: transparent; background: transparent; color: var(--muted); }
+.workspace-actions a.quiet:not(.main-action):hover { background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 
 /* The side menu: hidden on phones, narrow on small laptops and full width on larger screens. */
 .app-side { display: none; background-color: var(--market-night); color: var(--market-ink); }
@@ -367,6 +359,33 @@
   .app-side .brand-link .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
   .app-side-links h2 { display: block; }
   .app-side-links a { display: flex; justify-content: flex-start; align-items: center; gap: .7rem; min-height: 2.5rem; padding-inline: .75rem; font-size: .9375rem; text-align: left; }
+}
+
+/* Collapse button at the foot of the side menu. Only wide screens have a full menu to collapse. */
+.app-side-toggle, .app-side-hide { display: none; }
+/* Hidden menu: the page takes the whole width. */
+@media (min-width: 1024px) {
+  .app-shell[data-side="hidden"] { grid-template-columns: minmax(0, 1fr); }
+  .app-side { display: flex; flex-direction: column; }
+  .app-side > nav { flex: 1; }
+  .app-side-hide { display: grid; justify-items: center; align-content: center; gap: .125rem; min-height: 2.875rem; margin-top: .25rem; border-radius: .5rem; font-size: .75rem; color: var(--market-mist); transition: background-color .15s ease, color .15s ease; }
+  .app-side-hide:hover { background: color-mix(in srgb, var(--market-panel) 60%, transparent); color: var(--market-ink); }
+}
+@media (min-width: 1280px) {
+  .app-shell:not([data-side="mini"]) .app-side-hide { display: flex; justify-items: start; align-items: center; gap: .7rem; min-height: 2.5rem; padding-inline: .75rem; font-size: .875rem; }
+  .app-shell[data-side="mini"] .app-side-hide span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 1280px) {
+  .app-side-toggle { display: flex; align-items: center; gap: .7rem; min-height: 2.5rem; margin-top: .5rem; border-radius: .5rem; padding-inline: .75rem; font-size: .875rem; color: var(--market-mist); transition: background-color .15s ease, color .15s ease; }
+  .app-side-toggle:hover { background: color-mix(in srgb, var(--market-panel) 60%, transparent); color: var(--market-ink); }
+  .app-shell[data-side="mini"] { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .app-shell[data-side="mini"] .app-side { padding: .5rem; }
+  .app-shell[data-side="mini"] .app-side .brand-link { justify-content: center; padding-inline: 0; }
+  .app-shell[data-side="mini"] .app-side .brand-link .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app-shell[data-side="mini"] .app-side-links h2 { display: none; }
+  .app-shell[data-side="mini"] .app-side-links a { display: grid; justify-items: center; align-content: center; gap: .125rem; min-height: 2.875rem; padding: .25rem; font-size: .75rem; text-align: center; }
+  .app-shell[data-side="mini"] .app-side-toggle { justify-content: center; padding-inline: 0; }
+  .app-shell[data-side="mini"] .app-side-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* The search box draws its own focus border, so its input does not need another one. */
@@ -561,3 +580,100 @@
 .app-shell .card { border-radius: 4px; }
 .app-shell thead th { font-family: "IBM Plex Mono", var(--font-mono); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
 @media (min-width: 640px) { .app-shell .page-title { font-size: 2.125rem; } }
+
+/* ── "Show forecast" on the main chart (src/components/app/ForecastChart.tsx) ──
+   Observed history is a solid ink line; the forecast is a dashed lime median over a muted band,
+   to the right of a "Last observation" marker. No green or red: a forecast is not a signal. */
+.forecast-layer { overflow: visible; }
+.forecast-band { fill: color-mix(in srgb, var(--muted) 22%, transparent); stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-width: 1; stroke-dasharray: 2 3; }
+.forecast-median { fill: none; stroke: var(--signal, #dfe650); stroke-width: 2.25; stroke-dasharray: 6 4; stroke-linejoin: round; }
+:root:not([data-theme="dark"]) .forecast-median { stroke: var(--signal-edge, #5c6420); }
+.forecast-marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 1 3; }
+.forecast-marker-label { fill: var(--muted); font: 500 10px "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase; }
+/* Reveal the future once, left to right, in about 300 ms. Reduced motion skips the class. */
+.forecast-future.forecast-reveal { clip-path: inset(0 0 0 var(--from, 0%)); animation: forecast-reveal 300ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes forecast-reveal {
+  from { clip-path: inset(0 100% 0 var(--from, 0%)); }
+  to { clip-path: inset(0 0 0 var(--from, 0%)); }
+}
+.forecast-tip { display: grid; gap: .1rem; min-width: 11rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font: 500 11px "IBM Plex Mono", ui-monospace, monospace; box-shadow: 0 6px 18px rgb(0 0 0 / .18); }
+.forecast-tip span { color: var(--muted); }
+.forecast-summary { min-height: 9.5rem; }
+@media (prefers-reduced-motion: reduce) { .forecast-future.forecast-reveal { animation: none; clip-path: none; } }
+/* India / US switch: the highlight slides, the new flag turns over. */
+.market-switch { display: flex; flex-shrink: 0; gap: .125rem; padding: .125rem; border-radius: .5rem; font-weight: 600; perspective: 400px; }
+.market-switch > button { position: relative; display: inline-flex; align-items: center; gap: .4rem; border-radius: .375rem; padding: 0 .75rem; }
+.market-switch-pill { position: absolute; inset: 0; border-radius: .375rem; }
+.market-switch-flag { position: relative; display: inline-flex; transform-style: preserve-3d; backface-visibility: hidden; }
+.market-flag { width: 1.15rem; height: auto; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / .18); }
+.market-switch > button:not(.is-on) .market-flag { filter: saturate(.35); opacity: .75; }
+.market-switch > button:not(.is-on):hover .market-flag { filter: none; opacity: 1; }
+.market-switch-note { background: color-mix(in srgb, var(--note-ink) 10%, transparent); font-size: .75rem; }
+.market-switch-note > button { min-height: 2rem; color: var(--note-ink); }
+.market-switch-note > button.is-on { color: var(--note); }
+.market-switch-note .market-switch-pill { background: var(--note-ink); }
+.market-switch-panel { background: var(--sunk); font-size: .875rem; }
+.market-switch-panel > button { min-height: 2.5rem; padding: 0 1rem; color: var(--muted); }
+.market-switch-panel > button.is-on { color: var(--ink); }
+.market-switch-panel .market-switch-pill { border: 1px solid var(--line); background: var(--panel); }
+/* The floating Forecast button on stock pages: bottom right, above the phone tab bar. */
+.forecast-dock { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 4.75rem); z-index: 28; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; }
+.forecast-dock > * { pointer-events: auto; }
+@media (min-width: 1024px) { .forecast-dock { right: 1.5rem; bottom: 1.5rem; } }
+.forecast-dock-button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: 0 .9rem 0 .8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: .8rem; font-weight: 600; box-shadow: 0 8px 22px rgb(0 0 0 / .16); }
+.forecast-dock-button:hover { background: var(--sunk); }
+.forecast-dock-button.is-on { border-color: var(--ink); background: var(--ink); color: var(--panel); }
+.forecast-dock-button.is-on svg { color: var(--signal, #dfe650); }
+.forecast-dock-state { padding: .1rem .45rem; border-radius: 999px; background: var(--sunk); color: var(--muted); font: 500 10px "IBM Plex Mono", ui-monospace, monospace; text-transform: uppercase; letter-spacing: .04em; }
+.forecast-dock-button.is-on .forecast-dock-state { background: color-mix(in srgb, var(--panel) 16%, transparent); color: var(--panel); }
+.forecast-dock-panel { width: min(20rem, calc(100vw - 2rem)); padding: .9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: 0 14px 36px rgb(0 0 0 / .2); transform-origin: bottom right; }
+.forecast-switch { position: relative; width: 2.25rem; height: 1.3rem; border-radius: 999px; background: var(--line); transition: background .18s; }
+.forecast-switch > span { position: absolute; top: .15rem; left: .15rem; width: 1rem; height: 1rem; border-radius: 999px; background: var(--panel); box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+.forecast-switch.is-on { background: var(--ink); }
+.forecast-switch.is-on > span { transform: translateX(.95rem); background: var(--signal, #dfe650); }
+@media (prefers-reduced-motion: reduce) { .forecast-switch, .forecast-switch > span { transition: none; } }
+
+/* ── App colour scheme: "Cobalt & Lime" (2026-12-08) ──
+   From the reference reels: plain backgrounds, big flat colour fields, one loud surface per screen
+   (the cobalt account card), one accent per job (lime = the main action, blue = links).
+   No grid paper, no wave patterns, no gradients, no glow. Green and red still only mean gain/loss.
+   Scoped with :has(.app-shell) so it applies to the signed-in app (and its toasts and dialogs)
+   while the landing page keeps its banknote look. */
+:root:not([data-theme="dark"]):has(.app-shell) {
+  /* Aged banknote paper behind everything; cards stay near-white so numbers read cleanly. */
+  --bg: #e6d6b4; --panel: #fffaf0; --sunk: #f2e8d3; --line: #dbcaa8;
+  --ink: #1f1a14; --muted: #66594a;
+  --paper-stain: rgb(139 94 42 / .10); --paper-edge: rgb(110 72 30 / .22);
+  --accent: #2346d6; --accent-soft: #e3e9ff; --on-accent: #ffffff;
+  --up: #0a8a5c; --down: #d0342c; --up-soft: #dcf3e8; --down-soft: #fbe3e1; --up-ink: #067049;
+  --note: #2346d6; --note-ink: #ffffff; --note-soft: #cdd7ff; --note-line: rgb(255 255 255 / .28);
+  --note-up: #b8ffdb; --note-down: #ffd0cb;
+  --market-night: #15171d; --market-panel: #272b36; --market-ink: #f6f4ee; --market-mist: #b4b8c4; --market-rule: #3a3f4c;
+  --signal: #d9ff3f; --signal-hover: #e8ff85; --signal-edge: #15171d;
+}
+:root[data-theme="dark"]:has(.app-shell) {
+  /* Night version: old paper in low light (dark sepia), same grain and worn edges. */
+  --bg: #17120b; --panel: #1f1911; --sunk: #2a2217; --line: #3b3122;
+  --ink: #f2ead9; --muted: #ab9d85;
+  --paper-stain: rgb(196 140 70 / .06); --paper-edge: rgb(0 0 0 / .45);
+  --accent: #8aa5ff; --accent-soft: #1c2652; --on-accent: #0b0d12;
+  --up: #3ddc97; --down: #ff7b72; --up-soft: #10301f; --down-soft: #3a1714; --up-ink: var(--up);
+  --note: #2346d6; --note-ink: #ffffff; --note-soft: #cdd7ff; --note-line: rgb(255 255 255 / .25);
+  --note-up: #b8ffdb; --note-down: #ffd0cb;
+  --market-night: #0f1117; --market-panel: #1d212c; --market-ink: #eef0f5; --market-mist: #9aa1b2; --market-rule: #262b38;
+  --signal: #d9ff3f; --signal-hover: #e8ff85; --signal-edge: var(--signal);
+}
+/* Old-paper background: worn darker edges, two faint stains, and fine brown grain (SVG noise).
+   No grid. Fixed so it reads as the sheet the app sits on. */
+.app-shell {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 120% 100% at 50% 45%, transparent 55%, var(--paper-edge) 100%),
+    radial-gradient(38% 32% at 14% 22%, var(--paper-stain), transparent 70%),
+    radial-gradient(34% 30% at 86% 78%, var(--paper-stain), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .30 0 0 0 0 .12 0 0 0 .6 0'/%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .24 0 0 0 0 .10 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.3'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.14'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+.app-side, .app-tabs { background-image: none; }
+.account-note { background-image: none; border-color: transparent; }
+.app-shell .account-note-rosette { display: none; }

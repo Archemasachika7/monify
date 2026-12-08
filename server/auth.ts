@@ -7,7 +7,7 @@ import { db } from './db'
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>
 export const COOKIE = 'monify_session'
 const DAYS = 30
-const sessionHash = (token: string) => `sha256:${createHash('sha256').update(token).digest('hex')}`
+export const sessionHash = (token: string) => `sha256:${createHash('sha256').update(token).digest('hex')}`
 
 export async function hashPassword(pw: string) {
   const salt = randomBytes(16)
@@ -39,13 +39,13 @@ export async function endSession(c: Context) {
   deleteCookie(c, COOKIE, { path: '/' })
 }
 
-export interface User { id: number; email: string; name: string; created_at: string }
+export interface User { id: number; email: string; name: string; created_at: string; handle: string | null; avatar_at: string | null }
 
 export async function currentUser(c: Context): Promise<User | null> {
   const token = getCookie(c, COOKIE)
   if (!token) return null
   const rows = await db<User>(
-    `SELECT u.id, u.email, u.name, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.name, u.created_at, u.handle, u.avatar_at FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = $1 AND s.expires_at > now()`, [sessionHash(token)])
   return rows[0] ?? null
 }

@@ -61,7 +61,7 @@ export function OrderPad({ quote, side: initialSide, held, cash, onClose, onDone
       const { order } = await api.place(pending.current)
       if (!order) throw new Error('Missing order response')
       pending.current = null
-      if (order.status === 'FILLED') toast.ok(`${order.side === 'BUY' ? 'Bought' : 'Sold'} ${order.qty} ${ticker(order.symbol)} at ${fmt(order.fill_price, order.currency)}`)
+      if (order.status === 'FILLED') toast.fill(`${order.side === 'BUY' ? 'Bought' : 'Sold'} ${order.qty} ${ticker(order.symbol)} at ${fmt(order.fill_price, order.currency)}`, order.side)
       else toast.info(order.note ?? `${order.type === 'LIMIT' ? 'Limit' : 'Market'} order placed. It fills when the price is right.`)
       onDone?.()
       onClose()
@@ -84,7 +84,7 @@ export function OrderPad({ quote, side: initialSide, held, cash, onClose, onDone
         <header className="flex items-start gap-2 border-b border-line bg-accent-soft px-5 py-4">
           <span className="hidden sm:block"><SymbolAvatar symbol={quote.symbol} size={44} /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-accent">Virtual money · {quote.exchange}</p>
+            <p className="text-xs font-semibold text-accent">Practice order · {quote.exchange}</p>
             <h2 id="paper-ticket-title" className="mt-1 text-lg font-bold">Paper {buy ? 'buy' : 'sell'} · {ticker(quote.symbol)}</h2>
           </div>
           <button onClick={() => { setSide(buy ? 'SELL' : 'BUY'); setErr('') }} disabled={busy || retry} className="min-h-11 rounded-md border border-line bg-panel px-2.5 text-xs font-semibold hover:bg-sunk">

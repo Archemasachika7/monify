@@ -8,7 +8,7 @@ import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 
 const PERKS = [
-  '₹10,00,000 + $10,000 virtual money to start',
+  '₹10,00,000 and $10,000 in practice cash',
   'NSE, BSE and US market quotes',
   'Python and JavaScript backtests',
   'Quant Gym drills and source-linked research',

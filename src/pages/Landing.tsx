@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUpRight, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ExplodedTicket } from '../components/landing/ExplodedTicket'
 import { FilmTravel } from '../components/landing/FilmTravel'
 import { GetMonify } from '../components/landing/GetMonify'
 import { LandingFilm } from '../components/landing/LandingFilm'
@@ -102,6 +103,8 @@ export function Landing() {
             </li>)}
           </ol>
         </section>
+
+        <ExplodedTicket />
 
         <GetMonify signedIn={!!user} />
 

@@ -85,16 +85,23 @@ export async function ask(config: AssistantConfig, facts: Facts, question: strin
   const q = question.trim()
   if (!q) throw new AssistantError('Type a question first.')
   if (q.length > MAX_QUESTION) throw new AssistantError(`Keep questions under ${MAX_QUESTION} characters.`)
+  return { answer: await complete(config, messages(facts, q)), footer: FOOTER, model: config.model }
+}
+
+/** One chat request to an OpenAI-style API. The key is used for this request only and never logged. */
+export async function complete(config: AssistantConfig, msgs: { role: string; content: string }[]) {
   const res = await fetch(`${config.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.key}` },
-    body: JSON.stringify({ model: config.model, messages: messages(facts, q), max_tokens: 600, temperature: 0.3 }),
+    body: JSON.stringify({ model: config.model, messages: msgs, max_tokens: 600, temperature: 0.3 }),
     signal: AbortSignal.timeout(20_000),
   }).catch((e: Error) => { throw new AssistantError(e.name === 'TimeoutError' ? 'The AI service took too long. Try again.' : 'The AI service could not be reached.') })
+  if (res.status === 401 || res.status === 403) throw new AssistantError('The AI service refused the key. Check it in Settings.')
+  if (res.status === 404) throw new AssistantError('The AI service does not know that model name.')
   if (res.status === 429) throw new AssistantError('The AI service is busy or its free limit is used up. Try again later.')
   if (!res.ok) throw new AssistantError(`The AI service answered ${res.status}.`)
   const json = await res.json().catch(() => null) as { choices?: { message?: { content?: unknown } }[] } | null
   const answer = tidy(String(json?.choices?.[0]?.message?.content ?? ''))
-  if (!answer) throw new AssistantError('The AI service sent an empty answer. Try again.')
-  return { answer, footer: FOOTER, model: config.model }
+  if (!answer) throw new AssistantError('The AI service sent an empty answer, or refused the question. Try asking another way.')
+  return answer
 }

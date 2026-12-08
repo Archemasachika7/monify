@@ -95,10 +95,10 @@ export function nextWeekdays(day: string, count: number) {
 
 export const pctText = (value: number) => `${(value * 100).toFixed(1)}%`
 
-/** One line saying how the model did on this stock's past, in plain words. */
-export function recordText(record: Record, steps: number) {
+/** One line saying how the model did on this series' past, in plain words. */
+export function recordText(record: Record, steps: number, subject = 'this stock') {
   const verdict = beatsFlat(record)
     ? 'It missed by less than the guess “the price stays the same”'
     : 'It did no better than the guess “the price stays the same”'
-  return `Tested on ${record.tests} past ${steps}-day stretches of this stock: average miss ${pctText(record.modelMiss)}, against ${pctText(record.flatMiss)} for “no change”. Direction right ${Math.round(record.direction * 100)}% of the time. ${verdict}.`
+  return `Tested on ${record.tests} past ${steps}-day stretches of ${subject}: average miss ${pctText(record.modelMiss)}, against ${pctText(record.flatMiss)} for “no change”. Direction right ${Math.round(record.direction * 100)}% of the time. ${verdict}.`
 }
