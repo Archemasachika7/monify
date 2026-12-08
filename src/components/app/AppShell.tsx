@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { UserRound, Archive } from 'lucide-react'
+import { UserRound, Archive, Flag, Maximize2, PanelLeftClose, PanelLeftOpen, Users } from 'lucide-react'
 import { BookOpen, Briefcase, ChartLine, Code2, Dumbbell, Ellipsis, FileSearch, LayoutGrid, ListOrdered, LogOut, Plug, Moon, RotateCcw, Rocket, SquareTerminal, Sun, Table2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { Brand } from '../Brand'
 import { IndexTicker } from '../IndexTicker'
 import { SymbolSearch } from './SymbolSearch'
 import { toast } from './Toast'
+import { AsciiTape } from './AsciiTape'
 import { UserAvatar } from './UserAvatar'
 
 const NAV = [
@@ -22,6 +23,7 @@ const NAV = [
   { to: '/app/analysis', label: 'Analysis', icon: ChartLine },
   { to: '/app/terminal', label: 'Terminal', icon: Table2 },
   { to: '/app/desk', label: 'Desk', icon: SquareTerminal },
+  { to: '/app/feed', label: 'Community', icon: Users },
 ]
 const MOBILE_NAV = NAV.filter((item) => ['Dashboard', 'Orders', 'Holdings', 'Gym'].includes(item.label))
 const MORE_NAV = [...NAV.filter((item) => !MOBILE_NAV.includes(item)), { to: '/app/gym/research', label: 'HFT research', icon: FileSearch }, { to: '/app/vault', label: 'Personal vault', icon: Archive }]
@@ -30,7 +32,7 @@ const pick = (...labels: string[]) => labels.map((label) => [...NAV, ...MORE_NAV
 const SIDE_NAV = [
   { title: 'Trade', items: pick('Dashboard', 'Orders', 'Holdings', 'Desk') },
   { title: 'Research', items: pick('Analysis', 'Terminal', 'HFT research', 'IPO') },
-  { title: 'Build and practise', items: pick('Scripts', 'Gym', 'Personal vault') },
+  { title: 'Build and practise', items: pick('Scripts', 'Gym', 'Community', 'Personal vault') },
 ]
 // HFT research is inside the Gym's address, so the longest match wins and only one link is marked.
 const currentLink = (path: string) => {
@@ -43,7 +45,7 @@ const currentLink = (path: string) => {
 export function RequireAuth() {
   const { user, loading } = useAuth()
   const loc = useLocation()
-  if (loading) return <div className="grid min-h-dvh place-items-center text-sm text-muted">Loading your account...</div>
+  if (loading) return <AsciiTape label="Loading your account" />
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />
   return <AppShell />
 }
@@ -82,19 +84,33 @@ function AppShell() {
   useAppTheme()
   const loc = useLocation()
   const reduce = useReducedMotion()
+  // full: labels; mini: icons only; hidden: no menu, so the page can use the whole screen.
+  const [side, setSideState] = useState<Side>(() => { try { const v = localStorage.getItem('monify:side'); return v === 'mini' || v === 'hidden' ? v : 'full' } catch { return 'full' } })
+  const setSide = (next: Side) => { try { localStorage.setItem('monify:side', next) } catch { /* ignore */ } setSideState(next) }
+  const before = useRef<Side>('full')
+  const hide = () => { before.current = side === 'hidden' ? before.current : side; setSide('hidden') }
+  const show = () => setSide(before.current === 'hidden' ? 'full' : before.current)
+  // Ctrl+\ (Cmd+\ on Mac) hides or shows the menu, like many editors.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === '\\' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (side === 'hidden') show(); else hide() }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
   // The Desk fills the screen and has its own navigation.
   if (loc.pathname.replace(/[/]$/, '') === '/app/desk') return <Outlet />
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-side={side}>
       <a href="#app-content" className="sr-only z-50 rounded bg-panel px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
-      <SideNav />
+      {side !== 'hidden' && <SideNav mini={side === 'mini'} onToggle={() => setSide(side === 'mini' ? 'full' : 'mini')} onHide={hide} />}
       <div className="min-w-0">
-      <TopBar />
+      <TopBar hidden={side === 'hidden'} onShow={show} onHide={hide} />
       <IndexTicker className="bg-sunk" />
       <motion.main key={loc.pathname.split('/').slice(0, 3).join('/')}
         id="app-content" tabIndex={-1}
         initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: DUR.standard, ease: EASE } }}
-        className="mx-auto max-w-[1280px] px-3 py-4 sm:px-5 sm:py-6">
+        className={`mx-auto px-3 py-4 sm:px-5 sm:py-6 ${side === 'hidden' ? 'max-w-[1680px]' : 'max-w-[1280px]'}`}>
         <Outlet />
       </motion.main>
       </div>
@@ -103,7 +119,9 @@ function AppShell() {
   )
 }
 
-function SideNav() {
+type Side = 'full' | 'mini' | 'hidden'
+
+function SideNav({ mini, onToggle, onHide }: { mini: boolean; onToggle: () => void; onHide: () => void }) {
   const current = currentLink(useLocation().pathname)
   return (
     <aside className="app-side">
@@ -113,7 +131,7 @@ function SideNav() {
           <div key={group.title} className="app-side-links">
             <h2>{group.title}</h2>
             {group.items.map((item) => (
-              <Link key={item.to} to={item.to} aria-current={current === item.to ? 'page' : undefined}>
+              <Link key={item.to} to={item.to} title={mini ? item.label : undefined} aria-current={current === item.to ? 'page' : undefined}>
                 {current === item.to && <motion.span layoutId="side-nav" layoutDependency={current} className="app-side-on" transition={{ duration: DUR.standard, ease: EASE }} />}
                 <item.icon size={18} aria-hidden />
                 <span>{item.label}</span>
@@ -122,11 +140,20 @@ function SideNav() {
           </div>
         ))}
       </nav>
+      <button type="button" onClick={onToggle} className="app-side-toggle" aria-pressed={mini}
+        aria-label={mini ? 'Expand side menu' : 'Collapse side menu'} title={mini ? 'Expand menu' : 'Collapse menu'}>
+        {mini ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
+        <span>Collapse</span>
+      </button>
+      <button type="button" onClick={onHide} className="app-side-hide" aria-label="Hide side menu (Ctrl+\)" title="Hide menu for full screen (Ctrl+\)">
+        <Maximize2 size={18} aria-hidden />
+        <span>Hide menu</span>
+      </button>
     </aside>
   )
 }
 
-function TopBar() {
+function TopBar({ hidden, onShow, onHide }: { hidden: boolean; onShow: () => void; onHide: () => void }) {
   const { user, logout } = useAuth()
   const [theme, flip] = useTheme()
   const [menu, setMenu] = useState(false)
@@ -150,8 +177,14 @@ function TopBar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-panel">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-3 px-3 sm:gap-5 sm:px-5">
-        <Link to="/app" className="flex min-h-11 shrink-0 items-center gap-2 lg:hidden">
+      <div className={`mx-auto flex h-14 items-center gap-3 px-3 sm:gap-5 sm:px-5 ${hidden ? 'max-w-[1680px]' : 'max-w-[1280px]'}`}>
+        {/* Always here on computers: hide the side menu for a full-width page, or bring it back. */}
+        <button type="button" onClick={hidden ? onShow : onHide} aria-pressed={hidden}
+          aria-label={hidden ? 'Show side menu (Ctrl+\\)' : 'Hide side menu for full screen (Ctrl+\\)'} title={hidden ? 'Show menu (Ctrl+\\)' : 'Hide menu, full screen (Ctrl+\\)'}
+          className="hidden min-h-11 shrink-0 items-center gap-2 rounded-md px-2 text-sm font-semibold text-muted hover:bg-sunk hover:text-ink lg:inline-flex">
+          {hidden ? <><PanelLeftOpen size={18} aria-hidden /> Menu</> : <PanelLeftClose size={18} aria-hidden />}
+        </button>
+        <Link to="/app" className={`flex min-h-11 shrink-0 items-center gap-2 ${hidden ? '' : 'lg:hidden'}`}>
           <Brand compact />
         </Link>
         <div className="min-w-0 max-w-xl flex-1"><SymbolSearch inputId="market-search" /></div>
@@ -176,6 +209,7 @@ function TopBar() {
                 <MenuBtn icon={theme === 'dark' ? Sun : Moon} onClick={flip}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</MenuBtn>
                 <MenuBtn icon={Plug} onClick={() => { setMenu(false); navigate('/app/connect') }}>Connect AI</MenuBtn>
                 <MenuBtn icon={Archive} onClick={() => { setMenu(false); navigate('/app/vault') }}>Personal vault</MenuBtn>
+                {user?.admin && <MenuBtn icon={Flag} onClick={() => { setMenu(false); navigate('/app/admin/reports') }}>Review reports</MenuBtn>}
                 <MenuBtn icon={BookOpen} onClick={() => { window.location.href = '/#how' }}>How KellyOS works</MenuBtn>
                 <MenuBtn icon={RotateCcw} onClick={reset}>Reset demo account</MenuBtn>
                 <MenuBtn icon={LogOut} onClick={logout}>Log out</MenuBtn>

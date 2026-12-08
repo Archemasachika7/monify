@@ -1,0 +1,83 @@
+# Monify on one VPS (built for an Oracle Cloud Ampere A1 arm64 machine; any Docker host works).
+# Start:  cd /srv/monify && docker compose up -d
+# Update: TAG=<git sha> docker compose pull app && docker compose up -d app
+# Secrets live in .env next to this file (chmod 600). See .env.production.example.
+name: monify
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      MONIFY_DOMAIN: ${MONIFY_DOMAIN:?set MONIFY_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+    logging: &logs { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+  app:
+    image: ${MONIFY_IMAGE:-ghcr.io/OWNER/monify}:${TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://monify:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/monify
+      MONIFY_HOST: 0.0.0.0
+      PORT: "8787"
+      NODE_ENV: production
+    # Only Caddy reaches the app; nothing is published to the internet directly.
+    expose: ["8787"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    stop_grace_period: 15s
+    volumes:
+      - downloads:/app/release-downloads
+    logging: *logs
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: monify
+      POSTGRES_DB: monify
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # Sized for a 12–24 GB machine. Lower shared_buffers on a smaller one (about 25% of memory).
+    command: >
+      postgres -c shared_buffers=${PG_SHARED_BUFFERS:-2GB} -c effective_cache_size=${PG_CACHE:-6GB}
+               -c max_connections=50 -c work_mem=16MB -c maintenance_work_mem=256MB
+               -c wal_compression=on -c log_min_duration_statement=500
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monify -d monify"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    shm_size: 256mb
+    logging: *logs
+
+  # Status page and alerts (optional): open it once through an SSH tunnel to set up checks.
+  #   ssh -L 3001:localhost:3001 ubuntu@<server>  then visit http://localhost:3001
+  uptime:
+    image: louislam/uptime-kuma:1
+    restart: unless-stopped
+    ports: ["127.0.0.1:3001:3001"]
+    volumes: [uptime:/app/data]
+    profiles: [monitoring]
+    logging: *logs
+
+volumes:
+  pg: {}
+  caddy_data: {}
+  caddy_config: {}
+  downloads: {}
+  uptime: {}

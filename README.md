@@ -2,6 +2,38 @@
 
 Monify is a paper-trading and quantitative research workspace. Each practice account starts with ₹10,00,000 and $10,000 of virtual cash. You can track Indian and US stocks, place paper orders, backtest strategies, and work through Quant Gym drills.
 
+![The Monify landing page: a 3D market of candles you scroll through](docs/media/landing.gif)
+
+The app shows the name **KellyOS**. All money in Monify is virtual. Nothing here is investment advice, and no feature can place a real trade.
+
+## A quick tour
+
+### Trade with practice money
+Indian and US markets on one dashboard. Switch between ₹ and $ accounts, open any stock, and place paper orders with real charges and fills.
+
+![Dashboard, then a stock page with chart and paper trade panel](docs/media/trade.gif)
+
+### Community: boards, stock rooms and a For you feed
+Turn on social mode in your profile to share a backtest, a practice result or a discussion thread.
+
+- **Boards:** India, US, Strategies, IPO and Beginners, plus a room for every stock (`$RELIANCE`, `$AAPL` and so on).
+- **For you:** posts ranked by who you follow, the boards you use, and the stocks you watch or hold. Each post says why it is shown, seen posts sink, and the feed ends with "You're all caught up". It never ranks by profit.
+- **Votes and threaded replies,** with Hot, New and Top sorts.
+- **Shared results are checked:** the server re-prices every shared trade on its own price data, so nobody can type in a return.
+- **No tips:** posts and messages with targets, calls, links or phone numbers are refused. A post is hidden for review after two people report it.
+
+![The For you feed: a shared backtest replays its trades on the checked equity curve](docs/media/community.gif)
+
+### Live chat in every room
+Messages arrive within a second. The server pushes them through server-sent events, with Postgres LISTEN/NOTIFY behind it. If a connection can't stay open, the page checks every 4 seconds instead.
+
+![A chat message from another user appearing at once](docs/media/chat.gif)
+
+### Full-screen when you need it
+Collapse the side menu to icons, or hide it completely with the top-bar button or `Ctrl+\`. Your choice is remembered.
+
+![The side menu being hidden and shown again](docs/media/sidebar.gif)
+
 ## Run locally
 
 Use Node.js 20 or newer.
@@ -78,6 +110,18 @@ People can install the web app from their browser on Windows, Android, Mac, iPho
 ## Run the native Windows app
 
 The private Windows test app is written in Rust and does not use a web view. It connects only to Monify on your PC. See [native/README.md](native/README.md) for how to run and build it, the measured results and what is missing.
+
+## Deploy to your own server
+
+The `deploy/` folder runs Monify on one Linux server with Docker Compose: Caddy (automatic HTTPS), the app, Postgres 17 and an optional uptime monitor. It suits a free Oracle Cloud Ampere server, an Azure for Students server or any small VPS.
+
+1. On a fresh Ubuntu 24.04 server, run `deploy/setup-server.sh`. It installs Docker, sets up the firewall, turns on SSH-key-only login and schedules nightly backups.
+2. Copy `compose.yaml`, `Caddyfile` and `backup.sh` to `/srv/monify`, and create `.env` from `.env.production.example`.
+3. Run `docker compose up -d`.
+
+On an always-on server, the app matches open orders every 15 seconds and clears old chat and seen-post records every hour. Rate limits are kept in Postgres. `.github/workflows/deploy-vps.yml` tests each push to `main`, builds an arm64 image and rolls it out over SSH once the `VPS_HOST`, `VPS_USER` and `VPS_SSH_KEY` secrets are set.
+
+Admins, set by `MONIFY_ADMIN_EMAILS`, review reported posts at **Account menu > Review reports**.
 
 ## Run the tests
 

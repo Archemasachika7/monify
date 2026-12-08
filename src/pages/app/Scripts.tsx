@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
-import { FlaskConical, Play, Plus, Save, Square, Trash2 } from 'lucide-react'
+import { FlaskConical, Play, Plus, Save, Share2, Square, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { api, ApiError, type Script } from '../../lib/api'
 import { fmt, fmtSigned, pct, ticker, tone } from '../../lib/money'
 import { rise, stagger } from '../../lib/motion'
@@ -77,7 +77,7 @@ function onTick(ctx) {
 }
 
 interface Log { t: string; text: string; kind: 'info' | 'trade' | 'err' }
-type BT = ReturnType<typeof backtestStrategy> & { start: number; currency: string; symbol: string; bars: BarSize; flipped: boolean }
+type BT = ReturnType<typeof backtestStrategy> & { start: number; currency: string; symbol: string; bars: BarSize; flipped: boolean; from: number; name: string; code: string }
 type Reply = { type: 'ready' } | ({ type: 'tick' } & ReturnType<typeof decide>) | ({ type: 'backtest' } & ReturnType<typeof backtestStrategy>) | { type: 'error'; message: string }
 /** True if an order may have reached the server, but no clear answer came back. */
 const unsure = (e: unknown) => !(e instanceof ApiError) || e.status >= 500
@@ -89,7 +89,11 @@ class ScriptError extends Error {}
 
 export function Scripts() {
   const [list, setList] = useState<Script[]>([])
-  const [cur, setCur] = useState<Partial<Script>>({ name: 'SMA crossover', symbol: 'RELIANCE.NS', code: TEMPLATES['SMA crossover'] })
+  // A script opened from a feed post arrives in the page's state.
+  const shared = (useLocation().state as { shared?: { name: string; symbol: string | null; code: string } } | null)?.shared
+  const [cur, setCur] = useState<Partial<Script>>(() => shared
+    ? { name: `Copy of ${shared.name}`.slice(0, 80), symbol: shared.symbol ?? 'RELIANCE.NS', code: shared.code }
+    : { name: 'SMA crossover', symbol: 'RELIANCE.NS', code: TEMPLATES['SMA crossover'] })
   const [running, setRunning] = useState(false)
   const [every, setEvery] = useState<(typeof INTERVALS)[number]>(30)
   const [size, setSize] = useState<BarSize>('day')
@@ -248,7 +252,7 @@ export function Scripts() {
       const cash = currency === 'INR' ? 1_000_000 : 10_000
       const res = await ask(w, { type: 'backtest', code: cur.code, bars: flip ? flipBars(past) : past, cash, currency }, 10)
       if (res.type !== 'backtest') return
-      setBt({ ...res, start: cash, currency, symbol, bars, flipped: flip })
+      setBt({ ...res, start: cash, currency, symbol, bars, flipped: flip, from: past[0].time, name: cur.name ?? 'Untitled strategy', code: cur.code ?? '' })
       res.logs.slice(0, 40).forEach((l) => log(l))
     } catch (e) { toast.err((e as Error).message) } finally { w.terminate(); setTesting(false) }
   }
@@ -367,6 +371,7 @@ export function Scripts() {
                 </div>
               )}
               <div className="mt-4"><ForecastButton symbol={bt.symbol} currency={bt.currency} /></div>
+              <ShareRun bt={bt} />
             </section>
           )}
 
@@ -385,5 +390,54 @@ export function Scripts() {
         </motion.div>
       </div>
     </motion.div>
+  )
+}
+
+/** Shares a finished backtest to the feed. Only the trades go to the server, which prices them again from the chart. */
+function ShareRun({ bt }: { bt: BT }) {
+  const [open, setOpen] = useState(false)
+  const [caption, setCaption] = useState('')
+  const [withCode, setWithCode] = useState(true)
+  const [room, setRoom] = useState('strategies')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  useEffect(() => { setDone(false); setOpen(false) }, [bt])
+  if (bt.flipped) return <p className="mt-3 text-xs text-muted">Flipped-chart runs cannot be shared, because their prices are not the real chart.</p>
+  if (!bt.trades.length) return null
+  const share = async () => {
+    setBusy(true)
+    try {
+      await api.social.shareBacktest({
+        symbol: bt.symbol, barSize: bt.bars, from: bt.from, title: bt.name, caption, code: withCode ? bt.code : null, community: room,
+        trades: bt.trades.map((t) => ({ time: t.time, side: t.side, qty: t.qty, price: t.price, ...(t.reason ? { reason: t.reason } : {}) })),
+      })
+      setDone(true); setOpen(false); toast.ok('Shared to the feed.')
+    } catch (e) {
+      toast.err((e as Error).message)
+    } finally { setBusy(false) }
+  }
+  if (done) return <p className="mt-3 text-sm">Shared. <Link to="/app/feed" className="font-semibold text-accent underline">See it in the community</Link></p>
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      {!open
+        ? <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 rounded-md border border-line px-3 py-2 text-sm font-semibold hover:bg-sunk"><Share2 size={14} /> Share to community</button>
+        : <div className="space-y-2">
+            <p className="text-xs text-muted">The feed shows numbers KellyOS works out again from the chart, with the dates, costs and a limits line. You only write the caption. Needs social mode on your profile.</p>
+            <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={280} placeholder="What did you learn from this run? No tips, targets or links."
+              aria-label="Caption" className="block min-h-16 w-full rounded-md border border-line bg-sunk px-3 py-2 text-sm" />
+            <label className="flex flex-wrap items-center gap-2 text-sm">Post in
+              <select value={room} onChange={(e) => setRoom(e.target.value)} className="min-h-10 rounded-md border border-line bg-panel px-2 text-sm">
+                <option value="strategies">#Strategies</option>
+                <option value={`stock:${bt.symbol}`}>#${ticker(bt.symbol)} room</option>
+                <option value={bt.currency === 'INR' ? 'india' : 'us'}>#{bt.currency === 'INR' ? 'India' : 'US'}</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={withCode} onChange={(e) => setWithCode(e.target.checked)} /> Include the script, so others can test it themselves</label>
+            <div className="flex gap-2">
+              <button onClick={share} disabled={busy} className="flex items-center gap-1.5 rounded-md main-action px-3 py-2 text-sm font-bold"><Share2 size={14} />{busy ? 'Checking the run…' : 'Share'}</button>
+              <button onClick={() => setOpen(false)} className="rounded-md border border-line px-3 py-2 text-sm font-semibold hover:bg-sunk">Cancel</button>
+            </div>
+          </div>}
+    </div>
   )
 }

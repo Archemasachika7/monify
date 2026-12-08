@@ -1,0 +1,22 @@
+# HTTPS certificates are fetched and renewed by Caddy automatically.
+# MONIFY_DOMAIN comes from .env, for example monify.example.in.
+{$MONIFY_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# flush_interval -1 sends each chat event straight away instead of buffering it.
+	reverse_proxy app:8787 {
+		flush_interval -1
+		health_uri /api/health
+		health_interval 30s
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

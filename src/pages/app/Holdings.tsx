@@ -1,9 +1,10 @@
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { fmt, fmtSigned, pct, ticker, tone } from '../../lib/money'
-import { rise, stagger } from '../../lib/motion'
+import { DUR, EASE, EASE_EXIT, rise, stagger } from '../../lib/motion'
+import { TickNumber } from '../../components/app/TickNumber'
 import { usePoll } from '../../lib/usePoll'
 import { LiveSpark, SymbolAvatar } from '../../components/app/Spark'
 import { KeepCard } from '../../components/app/KeepCard'
@@ -75,20 +76,25 @@ export function Holdings() {
             </tr>
           </thead>
           <tbody>
+            <AnimatePresence initial={false}>
             {rows.map((h) => (
-              <tr key={h.symbol} className="border-b border-line last:border-b-0 hover:bg-sunk">
+              // A newly bought stock slides in; a fully sold one fades out. Existing rows do not move on load.
+              <motion.tr key={h.symbol} layout="position" className="border-b border-line last:border-b-0 hover:bg-sunk"
+                initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0, transition: { duration: DUR.slow, ease: EASE } }}
+                exit={{ opacity: 0, transition: { duration: DUR.quick, ease: EASE_EXIT } }}>
                 <td className="px-4 py-3"><div className="flex items-center gap-3"><SymbolAvatar symbol={h.symbol} /><div className="min-w-0"><Link to={`/app/stock/${encodeURIComponent(h.symbol)}`} className="font-semibold hover:text-accent">{ticker(h.symbol)}</Link>
                   <span className="block max-w-52 truncate text-xs text-muted">{h.name}</span></div></div></td>
                 <td className="num px-2 py-3 text-right">{h.qty}</td>
                 <td className="num px-2 py-3 text-right">{fmt(h.avg_price, cur)}</td>
-                <td className="hidden px-2 py-3 md:table-cell"><LiveSpark symbol={h.symbol} up={h.dayChangePct >= 0} width={72} height={24} /></td><td className="num px-2 py-3 text-right">{fmt(h.ltp, cur)}<span className={`block text-xs ${tone(h.dayChangePct)}`}>{pct(h.dayChangePct)}</span></td>
-                <td className="num px-2 py-3 text-right">{fmt(h.current, cur)}</td>
+                <td className="hidden px-2 py-3 md:table-cell"><LiveSpark symbol={h.symbol} up={h.dayChangePct >= 0} width={72} height={24} /></td><td className="num px-2 py-3 text-right"><TickNumber value={h.ltp} format={(v) => fmt(v, cur)} /><span className={`block text-xs ${tone(h.dayChangePct)}`}>{pct(h.dayChangePct)}</span></td>
+                <td className="num px-2 py-3 text-right"><TickNumber value={h.current} format={(v) => fmt(v, cur)} /></td>
                 <td className={`num px-4 py-3 text-right font-semibold ${tone(h.pnl)}`}>{fmtSigned(h.pnl, cur)}<span className="block text-xs font-medium">{pct(h.pnlPct)}</span></td>
-              </tr>
+              </motion.tr>
             ))}
+            </AnimatePresence>
           </tbody>
         </table>
-        {data && !rows.length && <p className="px-4 py-12 text-center text-sm text-muted">No {cur === 'INR' ? 'Indian' : 'US'} holdings yet. <Link to="/app" className="font-semibold text-accent">Find a stock</Link></p>}
+        {data && !rows.length && <EmptyHoldings cur={cur} />}
         {!data && <p className="px-4 py-12 text-center text-sm text-muted">Loading holdings...</p>}
       </motion.section>
 
@@ -104,6 +110,38 @@ export function Holdings() {
             empty={ifSold ? 'No Indian trades or holdings yet.' : 'You have not sold any Indian shares yet. Try “If you sold everything now”.'} />
         </motion.div>
       )}
+    </motion.div>
+  )
+}
+
+// Practice ideas, not tips: well-known large stocks to try the order flow on.
+const STARTERS = {
+  INR: [['RELIANCE.NS', 'Reliance Industries'], ['TCS.NS', 'Tata Consultancy Services'], ['HDFCBANK.NS', 'HDFC Bank']],
+  USD: [['AAPL', 'Apple'], ['MSFT', 'Microsoft'], ['NVDA', 'NVIDIA']],
+} as const
+
+function EmptyHoldings({ cur }: { cur: 'INR' | 'USD' }) {
+  return (
+    <motion.div key={cur} variants={stagger(4, 0.07)} initial="hidden" animate="show" className="px-4 py-10 text-center sm:px-8">
+      <motion.p variants={rise} className="text-base font-semibold">Your first {cur === 'INR' ? 'Indian' : 'US'} trade lands here</motion.p>
+      <motion.p variants={rise} className="mx-auto mt-1 max-w-md text-sm text-muted">
+        Open a stock and buy a few shares with practice money. Large, well-known stocks are an easy way to learn how orders fill.
+      </motion.p>
+      <ul className="mx-auto mt-5 grid max-w-xl gap-2 sm:grid-cols-3">
+        {STARTERS[cur].map(([symbol, name]) => (
+          <motion.li key={symbol} variants={rise}>
+            <Link to={`/app/stock/${encodeURIComponent(symbol)}`}
+              className="flex items-center gap-3 rounded-lg border border-line bg-panel px-3 py-2.5 text-left transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-ink">
+              <SymbolAvatar symbol={symbol} />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{ticker(symbol)}</span>
+                <span className="block truncate text-xs text-muted">{name}</span>
+              </span>
+            </Link>
+          </motion.li>
+        ))}
+      </ul>
+      <motion.p variants={rise} className="mt-4 text-xs text-muted">Practice money only. These are examples to practise with, not suggestions to buy.</motion.p>
     </motion.div>
   )
 }

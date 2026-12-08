@@ -6,9 +6,12 @@ import { compress } from 'hono/compress'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
-import { db, dbKind, initDb } from './db'
+import { closeDb, db, dbKind, initDb } from './db'
 import { vault } from './vault'
 import { profile } from './profile'
+import { chatStreams, isAdmin, social } from './social'
+import { jobStatus, startJobs } from './jobs'
+import { dbLimiter } from './rateLimit'
 import { currentUser, endSession, hashPassword, startSession, validEmail, verifyPassword, type User } from './auth'
 import { listDownloads, readDownload } from './downloads'
 import { companyLogo } from './logos'
@@ -60,7 +63,7 @@ app.all('/mcp', handleMcp)
 
 app.get('/api/health', (c) => {
   c.header('Cache-Control', 'no-store')
-  return c.json({ ok: true, db: dbKind, orderRequestIds: true, vaultVersion: 1 })
+  return c.json({ ok: true, db: dbKind, orderRequestIds: true, vaultVersion: 1, jobs: jobStatus(), chatStreams: chatStreams() })
 })
 
 // ── auth ──
@@ -97,7 +100,7 @@ app.post('/api/auth/logout', async (c) => { await endSession(c); return c.json({
 app.get('/api/me', async (c) => {
   c.header('Cache-Control', 'no-store')
   const u = await currentUser(c)
-  return c.json({ user: u })
+  return c.json({ user: u && { ...u, admin: isAdmin(u) } })
 })
 
 // ── public market data ──
@@ -140,6 +143,7 @@ authed.use('*', async (c, next) => {
 
 authed.route('/vault', vault)
 authed.route('/profile', profile)
+authed.route('/social', social)
 authed.get('/portfolio', async (c) => c.json(await portfolio(c.get('user').id)))
 authed.get('/logo/:symbol', async (c) => {
   const { logo, settled } = await companyLogo(normSymbol(c.req.param('symbol')))
@@ -197,7 +201,7 @@ authed.get('/news', async (c) => {
 })
 
 // The side bot. Off unless MONIFY_AI_* are set. It only ever sees public facts, never the account.
-const limitAssistant = loginLimiter(4096, 20, 60 * 60_000)
+const limitAssistant = dbLimiter('assistant', 20, 60 * 60_000)
 authed.post('/assistant', async (c) => {
   const config = assistantConfig()
   if (!config) return c.json({ error: 'The AI helper is off on this server.', off: true }, 503)
@@ -207,7 +211,7 @@ authed.post('/assistant', async (c) => {
   const question = String(b.question ?? '').trim()
   if (!question) return bad(c, 'Type a question first.')
   if (question.length > MAX_QUESTION) return bad(c, `Keep questions under ${MAX_QUESTION} characters.`)
-  const wait = limitAssistant(`user:${c.get('user').id}`)
+  const wait = await limitAssistant(`user:${c.get('user').id}`)
   if (wait) { c.header('Retry-After', String(wait)); return bad(c, 'That is 20 questions this hour. Try again later.', 429) }
   const [bars, info, headlines] = await Promise.all([
     chart(symbol, '1y').then((r) => r.bars).catch(() => []),
@@ -230,14 +234,14 @@ authed.get('/orders', async (c) => {
   return c.json({ orders: await db('SELECT * FROM orders WHERE user_id=$1 ORDER BY id DESC LIMIT 300', [uid]) })
 })
 // Each account may place or cancel up to 60 orders a minute, so a runaway script cannot flood the server.
-const limitOrders = loginLimiter(4096, 60, 60_000)
-function orderFlood(c: Context<Env>) {
-  const wait = limitOrders(`user:${c.get('user').id}`)
+const limitOrders = dbLimiter('orders', 60, 60_000)
+async function orderFlood(c: Context<Env>) {
+  const wait = await limitOrders(`user:${c.get('user').id}`)
   if (wait) c.header('Retry-After', String(wait))
   return wait > 0
 }
 authed.post('/orders', async (c) => {
-  if (orderFlood(c)) return bad(c, 'Too many orders in a minute. Wait a moment.', 429)
+  if (await orderFlood(c)) return bad(c, 'Too many orders in a minute. Wait a moment.', 429)
   const b = await body(c)
   const clientId = z.uuid().optional().safeParse(b.clientId)
   if (!clientId.success) return bad(c, 'clientId must be a UUID.')
@@ -254,7 +258,7 @@ authed.post('/orders', async (c) => {
   }
 })
 authed.delete('/orders/:id', async (c) => {
-  if (orderFlood(c)) return bad(c, 'Too many orders in a minute. Wait a moment.', 429)
+  if (await orderFlood(c)) return bad(c, 'Too many orders in a minute. Wait a moment.', 429)
   try { await cancelOrder(c.get('user').id, Number(c.req.param('id'))); return c.json({ ok: true }) }
   catch (e) { if (e instanceof TradeError) return bad(c, e.message); throw e }
 })
@@ -302,10 +306,10 @@ authed.delete('/scripts/:id', async (c) => {
 })
 
 // Simulated forecast through a hosted model. Off unless MONIFY_FORECAST_URL and MONIFY_FORECAST_KEY are set.
-const limitForecast = loginLimiter(4096, 30, 60 * 60_000)
+const limitForecast = dbLimiter('forecast', 30, 60 * 60_000)
 authed.get('/forecast', (c) => c.json({ setup: forecastConfig() !== null, model: forecastConfig()?.model ?? null }))
 authed.post('/forecast', async (c) => {
-  const wait = limitForecast(`user:${c.get('user').id}`)
+  const wait = await limitForecast(`user:${c.get('user').id}`)
   if (wait) { c.header('Retry-After', String(wait)); return bad(c, 'Too many forecasts. Try again later.', 429) }
   const b = await body(c)
   try {
@@ -342,10 +346,13 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const hostname = process.env.MONIFY_HOST ?? '127.0.0.1'
   // Claim the port before opening the embedded database. Two launches can race.
   let ready = false
+  let stopJobs = () => {}
   const listener = serve({ fetch: (req, env) => ready ? app.fetch(req, env) : new Response('Starting KellyOS', { status: 503 }), port, hostname }, async () => {
     try {
       await initDb()
       ready = true
+      // Order matching and clean-up loops. MONIFY_JOBS=off turns them off, for example on a second instance.
+      if (process.env.MONIFY_JOBS !== 'off') stopJobs = startJobs()
       console.log(`[monify] listening on ${hostname}:${port}`)
     } catch (error) {
       console.error(error)
@@ -353,4 +360,20 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       process.exitCode = 1
     }
   })
+  // Docker sends SIGTERM on deploy: stop taking requests, let running ones finish, close the database.
+  // Open chat streams reconnect to the new container by themselves.
+  let stopping = false
+  const shutdown = (signal: string) => {
+    if (stopping) return
+    stopping = true
+    console.log(`[monify] ${signal}: shutting down`)
+    ready = false
+    stopJobs()
+    const force = setTimeout(() => process.exit(0), 10_000)
+    force.unref()
+    listener.close(() => { closeDb().finally(() => process.exit(0)) })
+    ;(listener as unknown as { closeAllConnections?: () => void }).closeAllConnections?.()
+  }
+  process.on('SIGTERM', () => shutdown('SIGTERM'))
+  process.on('SIGINT', () => shutdown('SIGINT'))
 }

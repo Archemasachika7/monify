@@ -127,6 +127,21 @@ html { font-synthesis-weight: none; }
 .btn-dot:hover { padding-right: 1.5rem; }
 .btn-dot:hover::after { width: 7px; height: 7px; margin-left: 0.5rem; opacity: 1; }
 
+/* live price tick: one flat tint behind the number that fades out (TickNumber) */
+@keyframes tick-flash { from { opacity: 1; } to { opacity: 0; } }
+.tick-flash { animation: tick-flash 0.9s cubic-bezier(0.2, 0, 0, 1) forwards; }
+.tick-flash-up { background: color-mix(in srgb, var(--up) 22%, transparent); }
+.tick-flash-down { background: color-mix(in srgb, var(--down) 22%, transparent); }
+
+/* text cursor for the ASCII loader */
+@keyframes ascii-blink { 50% { opacity: 0; } }
+.ascii-blink { animation: ascii-blink 1s steps(1) infinite; }
+
+/* heatmap tiles and other live tints change colour smoothly instead of jumping */
+.tint-ease { transition: background-color 0.6s cubic-bezier(0.2, 0, 0, 1); }
+
 @media (prefers-reduced-motion: reduce) {
   .idle-float, .idle-float-slow, .twinkle, .chevron-fade { animation: none; }
+  .tick-flash { animation: none; opacity: 0; }
+  .tint-ease { transition: none; }
 }

@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { ArrowLeft, Bookmark, BookmarkCheck, CandlestickChart, LineChart } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, CandlestickChart, LineChart, MessagesSquare } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, type MarketSource } from '../../lib/api'
@@ -84,6 +84,9 @@ export function Stock() {
                 <h1 className="truncate text-xl font-bold tracking-tight">{ticker(symbol)}</h1>
                 <span className="rounded-md border border-line px-1.5 py-px text-[10px] font-semibold text-muted">{exch(symbol, quote?.exchange)}</span>
                 {quote && <span className={`shrink-0 rounded-md px-1.5 py-px text-[10px] font-semibold ${quote.marketOpen ? "bg-accent-soft text-accent" : "bg-sunk text-muted"}`}>{quote.marketOpen ? 'Market open' : 'Market closed'}</span>}
+                <Link to={`/app/feed?c=${encodeURIComponent(`stock:${symbol}`)}`} className="inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-accent hover:bg-sunk">
+                  <MessagesSquare size={13} aria-hidden /> Discuss
+                </Link>
               </div>
               {quote && <p className="truncate text-sm text-muted">{quote.name}</p>}
               {quote ? (

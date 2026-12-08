@@ -1,6 +1,6 @@
 # Monify social feed, profiles, AI helper and hosting plan
 
-**Status:** plan only. Nothing here is built. Written 8 December 2026.
+**Status:** Stages 1 to 3 built on 8 December 2026 (`server/social.ts`, `server/socialRun.ts`, `/app/feed`). Owner decisions and legal advice are still open; the defaults chosen are listed under "Owner decisions needed".
 **Read first:** the rules and "Decision needed" in [FEATURE_PLAN.md](FEATURE_PLAN.md). They apply here too, and the legal questions there are not settled.
 
 ## The idea
@@ -23,6 +23,17 @@ Both help people see which strategies held up, which did not, and why.
 5. **No "top returns" leaderboard.** Sort by newest, or by people the user follows. A ranking by profit pushes people to chase lucky results and makes posts look like performance claims.
 6. **Show a handle, not a real name.** Users choose what to share. Never show cash balances unless the user ticks that box.
 7. **Anyone can report a post.** Reported posts are hidden for review. Limit how often one account can post.
+
+## Pictures and video on posts (decided 8 December 2026)
+
+The owner asked for posts with photos or video next to the backtest results. **The app makes the picture and the video; users do not upload them.**
+
+- **Share card (picture):** the app draws it from the saved run: strategy name, equity curve, return, win rate, drawdown, trade count, dates, and the limits line. The same card is the preview when a post is shared outside the app.
+- **Replay clip (video):** an optional short replay of the same run. The equity curve draws trade by trade, each trade lands as a dot, and the numbers count up to their final values. It plays in the feed (muted, stopped until it scrolls into view, a still card for reduced motion). It is drawn live from the saved run JSON, so there is no video file to store. A downloadable MP4 can come later.
+- **No user uploads on posts.** A screenshot or video can be edited to show fake returns (breaks rule 2). Text inside an image gets past the caption filter (phone numbers, Telegram links, "buy now"), and uploads need moderation and storage. User photos stay limited to the profile picture.
+- The limits line is part of the card and the clip, drawn by the app, not a caption the user can delete.
+
+Build: Stage 1 gets the share card; the replay clip joins Stage 1 if time allows, otherwise Stage 2.
 
 ## Profiles
 
@@ -52,7 +63,7 @@ Running AI for every user costs money each time someone asks. That is hard for o
 - No key means no AI. The feed still works without it.
 - The owner's own key (`MONIFY_AI_*` in `.env.example`) stays only for the owner's testing, unless the owner decides to pay for others. In that case, add sign-in, per-user limits and a total spending cap first.
 
-Owner decisions needed:
+Owner decisions needed (built with these defaults until decided: each user brings their own key; the feed is for signed-in users only; both backtests and practice results are allowed; a report hides the post until someone reviews it, and there is no review screen yet; profile pictures are allowed):
 
 - [ ] Each user brings their own key (recommended), the owner pays, or both, with a small free allowance?
 - [ ] Is the feed public to everyone, or only to signed-in users?
@@ -66,24 +77,25 @@ Owner decisions needed:
 ### Stage 1: share a backtest
 
 - [x] Profile page (`/app/profile`, `server/profile.ts`): handle, bio, picture upload, change password and email, delete account. Email changes ask for the password; a confirmation link needs an email service, which the app does not have yet.
-- [ ] A social mode switch in Settings, with a handle and a short profile.
-- [ ] A "Share" button on a saved Lab run that makes a post from the saved numbers.
-- [ ] A feed page: newest first, with a card per post (strategy rules, chart, numbers, limits, caption).
-- [ ] Database: a `posts` table (id, user, kind, saved run JSON, caption, visibility, created and hidden times) and a `reports` table. Posts belong to their author, and only the author can delete them.
-- [ ] Caption filter, rate limit, report button and a hide-all switch.
-- [ ] Tests: nobody else can read a user's posts once social mode is off, edited numbers are rejected, and blocked links are caught.
+- [x] A social mode switch in Settings, with a handle and a short profile.
+- [x] A "Share" button on a saved Lab run that makes a post from the saved numbers.
+- [x] A feed page: newest first, with a card per post (strategy rules, chart, numbers, limits, caption).
+- [x] App-made share card and replay clip for each post (see "Pictures and video on posts"). No uploads on posts.
+- [x] Database: a `posts` table (id, user, kind, saved run JSON, caption, visibility, created and hidden times) and a `reports` table. Posts belong to their author, and only the author can delete them.
+- [x] Caption filter, rate limit, report button and a hide-all switch.
+- [x] Tests: nobody else can read a user's posts once social mode is off, edited numbers are rejected, and blocked links are caught.
 
 ### Stage 2: practice results and following
 
-- [ ] Share a practice account or strategy result over a chosen period.
-- [ ] Follow people, and a "Following" view of the feed.
-- [ ] Comments, with the same filter and report button.
+- [x] Share a practice account or strategy result over a chosen period.
+- [x] Follow people, and a "Following" view of the feed.
+- [x] Comments, with the same filter and report button.
 
 ### Stage 3: AI helper with the user's own key
 
-- [ ] Key settings for a few providers that use the OpenAI-style chat API, plus Claude.
-- [ ] "Ask about this" on posts and on the user's own runs.
-- [ ] Clear messages for a wrong key, rate limits and refusals.
+- [x] Key settings for a few providers that use the OpenAI-style chat API, plus Claude.
+- [x] "Ask about this" on posts and on the user's own runs.
+- [x] Clear messages for a wrong key, rate limits and refusals.
 
 ## Hosting: Oracle free server (owner decision later)
 
@@ -111,7 +123,7 @@ Owner decisions:
 
 - [ ] Owner decisions above
 - [ ] Legal advice
-- [ ] Stage 1
-- [ ] Stage 2
-- [ ] Stage 3
+- [x] Stage 1
+- [x] Stage 2
+- [x] Stage 3
 - [ ] Hosting decision

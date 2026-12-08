@@ -2,8 +2,9 @@
 import { motion } from 'motion/react'
 import { Camera, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { api, type Profile as ProfileData } from '../../lib/api'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, type Profile as ProfileData, type SocialSettings } from '../../lib/api'
+import { AI_PROVIDERS, loadAiKey, saveAiKey } from '../../lib/aiKey'
 import { useAuth } from '../../lib/auth'
 import { rise, stagger } from '../../lib/motion'
 import { toast } from '../../components/app/Toast'
@@ -52,13 +53,15 @@ export function Profile() {
     <motion.div variants={stagger(5, 0.05)} initial="hidden" animate="show" className="mx-auto max-w-2xl space-y-5">
       <motion.header variants={rise}>
         <h1 className="page-title">Profile</h1>
-        <p className="text-sm text-muted">Your picture, name and sign-in details. Nothing here is public yet; the planned feed will show only what you choose.</p>
+        <p className="text-sm text-muted">Your picture, name and sign-in details. The feed shows only what you choose, and only while social mode is on.</p>
       </motion.header>
       {error && <p className="card p-4 text-sm text-down" role="alert">{error}</p>}
       {!data && !error && <p className="card p-4 text-sm text-muted" role="status">Loading your profile…</p>}
       {data && <>
         <motion.div variants={rise}><PictureCard data={data} name={user?.name ?? data.name} onChange={update} /></motion.div>
         <motion.div variants={rise}><DetailsCard data={data} onChange={update} /></motion.div>
+        <motion.div variants={rise}><SocialCard handle={data.handle} /></motion.div>
+        <motion.div variants={rise}><AiKeyCard /></motion.div>
         <motion.div variants={rise}><EmailCard data={data} onChange={update} /></motion.div>
         <motion.div variants={rise}><PasswordCard /></motion.div>
         <motion.div variants={rise}><DeleteCard email={data.email} onDeleted={async () => { await logout(); navigate('/', { replace: true }) }} /></motion.div>
@@ -145,7 +148,7 @@ function DetailsCard({ data, onChange }: { data: ProfileData; onChange: (p: Prof
     })
   }
   return (
-    <Card title="Name and handle" note="Your handle and bio are for the feed we plan to add. Links and phone numbers are not allowed.">
+    <Card title="Name and handle" note="The feed shows your handle, never your name. Links, phone numbers and tips are not allowed.">
       <form onSubmit={save} className="space-y-4">
         <Field label="Name"><input className={field} value={name} maxLength={80} required autoComplete="name" onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Handle" hint="3 to 20 letters, numbers or underscores. Leave it empty if you do not want one yet.">
@@ -243,6 +246,70 @@ function DeleteCard({ email, onDeleted }: { email: string; onDeleted: () => Prom
           </div>
         </form>
       )}
+    </Card>
+  )
+}
+
+function Toggle({ checked, onChange, disabled, children }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <label className="flex min-h-11 items-start gap-3 text-sm">
+      <input type="checkbox" className="mt-1 size-4 accent-[var(--accent)]" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>{children}</span>
+    </label>
+  )
+}
+
+function SocialCard({ handle }: { handle: string | null }) {
+  const [s, setS] = useState<SocialSettings | null>(null)
+  const [busy, run] = useBusy()
+  useEffect(() => { api.social.settings().then((r) => setS(r.settings), () => {}) }, [handle])
+  const save = (b: Partial<Omit<SocialSettings, 'handle'>>) => run(async () => {
+    const next = (await api.social.saveSettings(b)).settings
+    setS(next)
+    if (b.on !== undefined) toast.ok(next.on ? 'Social mode is on. You can share runs to the feed.' : 'Social mode is off. Your posts and comments are hidden from everyone else.')
+  })
+  if (!s) return null
+  return (
+    <Card title="Social mode" note="Share backtests and practice results on the feed. Off by default. Turning it off hides all your posts at once.">
+      <Toggle checked={s.on} disabled={busy || (!s.on && !handle)} onChange={(on) => save({ on })}>
+        <span className="font-semibold">Show me on the feed</span>
+        <span className="block text-xs text-muted">
+          {handle ? <>Others will see <b>@{handle}</b>, your posts and comments. Never your name, email or cash, unless you tick “show cash” on a post.</> : 'Choose a handle above first.'}
+        </span>
+      </Toggle>
+      <Toggle checked={s.showAvatar} disabled={busy} onChange={(showAvatar) => save({ showAvatar })}>Show my picture on the feed</Toggle>
+      <Toggle checked={s.showBio} disabled={busy} onChange={(showBio) => save({ showBio })}>Show my bio on the feed</Toggle>
+      {s.on && <Link to="/app/feed" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent">Open the feed</Link>}
+    </Card>
+  )
+}
+
+function AiKeyCard() {
+  const saved = loadAiKey()
+  const [provider, setProvider] = useState(saved?.provider ?? 'groq')
+  const [model, setModel] = useState(saved?.model ?? AI_PROVIDERS.groq.model)
+  const [key, setKey] = useState(saved?.key ?? '')
+  const [has, setHas] = useState(!!saved)
+  const info = AI_PROVIDERS[provider]
+  return (
+    <Card title="AI helper (your own key)" note="Powers “Ask about this” on feed posts. Your key is kept on this device only. The server passes it on for one question and never saves it. No key, no AI; the feed works without it.">
+      <form className="space-y-4" onSubmit={(e) => {
+        e.preventDefault()
+        saveAiKey({ provider, model: model.trim(), key: key.trim() })
+        setHas(true); toast.ok('AI key saved on this device.')
+      }}>
+        <Field label="Provider" hint={<>{info.free ? 'Has a free tier. ' : 'Paid. '}<a className="text-accent underline" href={info.keys} target="_blank" rel="noreferrer">Get a key</a></>}>
+          <select className={field} value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AI_PROVIDERS[e.target.value].model) }}>
+            {Object.entries(AI_PROVIDERS).map(([id, p]) => <option key={id} value={id}>{p.label}{p.free ? ' (free tier)' : ''}</option>)}
+          </select>
+        </Field>
+        <Field label="Model"><input className={field} value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false} required /></Field>
+        <Field label="API key"><input className={field} type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} required /></Field>
+        <div className="flex flex-wrap gap-2">
+          <button className={`${btn} main-action border-transparent`} disabled={!key.trim() || !model.trim()}>Save on this device</button>
+          {has && <button type="button" className={btn} onClick={() => { saveAiKey(null); setKey(''); setHas(false); toast.ok('Key removed from this device.') }}>Remove key</button>}
+        </div>
+      </form>
     </Card>
   )
 }

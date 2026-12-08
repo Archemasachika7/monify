@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import Lenis from 'lenis'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 // The live Lenis instance, so scroll-driven stages can step with lenis.scrollTo (null when off).
 let current: Lenis | null = null
@@ -23,6 +24,8 @@ export function useLenis(enabled: boolean) {
       anchors: true,
     })
     current = lenis
+    // Keep GSAP ScrollTrigger pins and scrubs in step with the glide.
+    lenis.on('scroll', ScrollTrigger.update)
     let id = 0
     const raf = (t: number) => { lenis.raf(t); id = requestAnimationFrame(raf) }
     id = requestAnimationFrame(raf)

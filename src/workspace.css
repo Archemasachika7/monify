@@ -331,6 +331,9 @@
 .workspace-actions a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; border-radius: .5rem; padding-inline: .85rem; font-size: .875rem; font-weight: 600; }
 .workspace-actions a:not(.main-action) { border: 1px solid var(--line); background: var(--panel); transition: background-color .15s ease; }
 .workspace-actions a:not(.main-action):hover { background: var(--sunk); }
+/* Secondary actions that should read as links, so the one main action stands alone. */
+.workspace-actions a.quiet:not(.main-action) { border-color: transparent; background: transparent; color: var(--muted); }
+.workspace-actions a.quiet:not(.main-action):hover { background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 
 /* The side menu: hidden on phones, narrow on small laptops and full width on larger screens. */
 .app-side { display: none; background-color: var(--market-night); color: var(--market-ink); }
@@ -356,6 +359,33 @@
   .app-side .brand-link .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
   .app-side-links h2 { display: block; }
   .app-side-links a { display: flex; justify-content: flex-start; align-items: center; gap: .7rem; min-height: 2.5rem; padding-inline: .75rem; font-size: .9375rem; text-align: left; }
+}
+
+/* Collapse button at the foot of the side menu. Only wide screens have a full menu to collapse. */
+.app-side-toggle, .app-side-hide { display: none; }
+/* Hidden menu: the page takes the whole width. */
+@media (min-width: 1024px) {
+  .app-shell[data-side="hidden"] { grid-template-columns: minmax(0, 1fr); }
+  .app-side { display: flex; flex-direction: column; }
+  .app-side > nav { flex: 1; }
+  .app-side-hide { display: grid; justify-items: center; align-content: center; gap: .125rem; min-height: 2.875rem; margin-top: .25rem; border-radius: .5rem; font-size: .75rem; color: var(--market-mist); transition: background-color .15s ease, color .15s ease; }
+  .app-side-hide:hover { background: color-mix(in srgb, var(--market-panel) 60%, transparent); color: var(--market-ink); }
+}
+@media (min-width: 1280px) {
+  .app-shell:not([data-side="mini"]) .app-side-hide { display: flex; justify-items: start; align-items: center; gap: .7rem; min-height: 2.5rem; padding-inline: .75rem; font-size: .875rem; }
+  .app-shell[data-side="mini"] .app-side-hide span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 1280px) {
+  .app-side-toggle { display: flex; align-items: center; gap: .7rem; min-height: 2.5rem; margin-top: .5rem; border-radius: .5rem; padding-inline: .75rem; font-size: .875rem; color: var(--market-mist); transition: background-color .15s ease, color .15s ease; }
+  .app-side-toggle:hover { background: color-mix(in srgb, var(--market-panel) 60%, transparent); color: var(--market-ink); }
+  .app-shell[data-side="mini"] { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .app-shell[data-side="mini"] .app-side { padding: .5rem; }
+  .app-shell[data-side="mini"] .app-side .brand-link { justify-content: center; padding-inline: 0; }
+  .app-shell[data-side="mini"] .app-side .brand-link .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app-shell[data-side="mini"] .app-side-links h2 { display: none; }
+  .app-shell[data-side="mini"] .app-side-links a { display: grid; justify-items: center; align-content: center; gap: .125rem; min-height: 2.875rem; padding: .25rem; font-size: .75rem; text-align: center; }
+  .app-shell[data-side="mini"] .app-side-toggle { justify-content: center; padding-inline: 0; }
+  .app-shell[data-side="mini"] .app-side-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* The search box draws its own focus border, so its input does not need another one. */
@@ -602,3 +632,48 @@
 .forecast-switch.is-on { background: var(--ink); }
 .forecast-switch.is-on > span { transform: translateX(.95rem); background: var(--signal, #dfe650); }
 @media (prefers-reduced-motion: reduce) { .forecast-switch, .forecast-switch > span { transition: none; } }
+
+/* ── App colour scheme: "Cobalt & Lime" (2026-12-08) ──
+   From the reference reels: plain backgrounds, big flat colour fields, one loud surface per screen
+   (the cobalt account card), one accent per job (lime = the main action, blue = links).
+   No grid paper, no wave patterns, no gradients, no glow. Green and red still only mean gain/loss.
+   Scoped with :has(.app-shell) so it applies to the signed-in app (and its toasts and dialogs)
+   while the landing page keeps its banknote look. */
+:root:not([data-theme="dark"]):has(.app-shell) {
+  /* Aged banknote paper behind everything; cards stay near-white so numbers read cleanly. */
+  --bg: #e6d6b4; --panel: #fffaf0; --sunk: #f2e8d3; --line: #dbcaa8;
+  --ink: #1f1a14; --muted: #66594a;
+  --paper-stain: rgb(139 94 42 / .10); --paper-edge: rgb(110 72 30 / .22);
+  --accent: #2346d6; --accent-soft: #e3e9ff; --on-accent: #ffffff;
+  --up: #0a8a5c; --down: #d0342c; --up-soft: #dcf3e8; --down-soft: #fbe3e1; --up-ink: #067049;
+  --note: #2346d6; --note-ink: #ffffff; --note-soft: #cdd7ff; --note-line: rgb(255 255 255 / .28);
+  --note-up: #b8ffdb; --note-down: #ffd0cb;
+  --market-night: #15171d; --market-panel: #272b36; --market-ink: #f6f4ee; --market-mist: #b4b8c4; --market-rule: #3a3f4c;
+  --signal: #d9ff3f; --signal-hover: #e8ff85; --signal-edge: #15171d;
+}
+:root[data-theme="dark"]:has(.app-shell) {
+  /* Night version: old paper in low light (dark sepia), same grain and worn edges. */
+  --bg: #17120b; --panel: #1f1911; --sunk: #2a2217; --line: #3b3122;
+  --ink: #f2ead9; --muted: #ab9d85;
+  --paper-stain: rgb(196 140 70 / .06); --paper-edge: rgb(0 0 0 / .45);
+  --accent: #8aa5ff; --accent-soft: #1c2652; --on-accent: #0b0d12;
+  --up: #3ddc97; --down: #ff7b72; --up-soft: #10301f; --down-soft: #3a1714; --up-ink: var(--up);
+  --note: #2346d6; --note-ink: #ffffff; --note-soft: #cdd7ff; --note-line: rgb(255 255 255 / .25);
+  --note-up: #b8ffdb; --note-down: #ffd0cb;
+  --market-night: #0f1117; --market-panel: #1d212c; --market-ink: #eef0f5; --market-mist: #9aa1b2; --market-rule: #262b38;
+  --signal: #d9ff3f; --signal-hover: #e8ff85; --signal-edge: var(--signal);
+}
+/* Old-paper background: worn darker edges, two faint stains, and fine brown grain (SVG noise).
+   No grid. Fixed so it reads as the sheet the app sits on. */
+.app-shell {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 120% 100% at 50% 45%, transparent 55%, var(--paper-edge) 100%),
+    radial-gradient(38% 32% at 14% 22%, var(--paper-stain), transparent 70%),
+    radial-gradient(34% 30% at 86% 78%, var(--paper-stain), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .30 0 0 0 0 .12 0 0 0 .6 0'/%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .24 0 0 0 0 .10 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.3'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.14'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+.app-side, .app-tabs { background-image: none; }
+.account-note { background-image: none; border-color: transparent; }
+.app-shell .account-note-rosette { display: none; }

@@ -61,7 +61,7 @@ export function OrderPad({ quote, side: initialSide, held, cash, onClose, onDone
       const { order } = await api.place(pending.current)
       if (!order) throw new Error('Missing order response')
       pending.current = null
-      if (order.status === 'FILLED') toast.ok(`${order.side === 'BUY' ? 'Bought' : 'Sold'} ${order.qty} ${ticker(order.symbol)} at ${fmt(order.fill_price, order.currency)}`)
+      if (order.status === 'FILLED') toast.fill(`${order.side === 'BUY' ? 'Bought' : 'Sold'} ${order.qty} ${ticker(order.symbol)} at ${fmt(order.fill_price, order.currency)}`, order.side)
       else toast.info(order.note ?? `${order.type === 'LIMIT' ? 'Limit' : 'Market'} order placed. It fills when the price is right.`)
       onDone?.()
       onClose()
